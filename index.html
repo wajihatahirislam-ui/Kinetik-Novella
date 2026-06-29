@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kinetik-Novella</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- LaTeX/MathJax Rendering support for pristine math symbols -->
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght=300;400;500;600;700&family=Cairo:wght=300;400;500;600;700&display=swap');
+        
+        :root {
+            --bg-main: #0b121f;
+            --bg-sidebar: #0f182a;
+            --border-color: #1e293b;
+            --accent-color: #06b6d4;
+            --accent-gradient: linear-gradient(to top right, #0891b2, #06b6d4);
+            --accent-hover: #0e7490;
+            --accent-text: #67e8f9;
+            --accent-glow: rgba(6, 182, 212, 0.15);
+            --text-main: #f1f5f9;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            transition: all 0.3s ease;
+        }
+
+        /* Use Cairo font automatically for Arabic RTL layout */
+        [dir="rtl"] body { 
+            font-family: 'Cairo', sans-serif; 
+        }
+
+        .theme-bg-main { background-color: var(--bg-main); }
+        .theme-bg-sidebar { background-color: var(--bg-sidebar); }
+        .theme-border { border-color: var(--border-color); }
+        .theme-text-accent { color: var(--accent-color); }
+        .theme-accent-bg { background-color: var(--accent-color); }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+
+        @keyframes pulseBar {
+            0%, 100% { height: 4px; }
+            50% { height: 32px; }
+        }
+        .wave-bar {
+            width: 4px; background-color: var(--accent-color);
+            border-radius: 2px; animation: pulseBar 1.2s ease-in-out infinite;
+        }
+
+        /* Avatar mouth movement */
+        @keyframes speak {
+            0%, 100% { transform: scaleY(1); }
+            50% { transform: scaleY(0.25); }
+        }
+        .avatar-mouth-active {
+            animation: speak 0.15s ease-in-out infinite;
+            transform-origin: center;
+        }
+
+        /* Avatar head bobbing */
+        @keyframes bob {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-2px); }
+        }
+        .avatar-bob-active {
+            animation: bob 2s ease-in-out infinite;
+        }
+
+        /* Scrolling Teleprompter Animation */
+        .teleprompter-track {
+            transition: transform 0.5s linear;
+        }
+
+        .sidebar-transition { transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="overflow-hidden h-screen flex flex-col font-sans text-xs">
+
+    <!-- Top Navigation Bar -->
+    <header class="h-14 border-b theme-border theme-bg-sidebar flex items-center justify-between px-6 z-10 flex-shrink-0">
+        <div class="flex items-center gap-3">
+            <div id="app-logo-bg" class="w-8 h-8 rounded-lg bg-cyan-950/50 border border-cyan-500/30 flex items-center justify-center shadow-md">
+                <i id="logo-icon" data-lucide="book-open" class="w-4 h-4 text-cyan-400"></i>
+            </div>
+            <div class="flex items-center gap-2">
+                <!-- Keep Untitled by default until edited -->
+                <input id="notebook-title" type="text" value="Untitled" 
+                    class="bg-transparent text-lg font-semibold focus:outline-none rounded px-2 py-0.5 text-white w-64 border border-transparent hover:border-slate-800 focus:border-cyan-500/50 transition" />
+                <span class="text-xs text-gray-400 inline-flex items-center gap-1 font-bold bg-slate-900 px-2 py-0.5 rounded">
+                    <i data-lucide="cloud-check" class="w-3.5 h-3.5 text-emerald-400"></i> <span data-i18n="saved">Saved</span>
+                </span>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1 bg-black/30 p-1 rounded-full border theme-border">
+                <select id="theme-selector" onchange="changeTheme(this.value)" class="bg-transparent text-xs text-gray-300 px-2 py-1 outline-none cursor-pointer rounded-full font-bold font-sans">
+                    <option value="midnight">Midnight Blue</option>
+                    <option value="ultraviolet">Ultraviolet Purple</option>
+                    <option value="aurora">Aurora Green</option>
+                    <option value="volcanic">Volcanic Red</option>
+                </select>
+            </div>
+            
+            <!-- Language Dropdown -->
+            <div class="flex items-center gap-1 bg-black/30 p-1 rounded-full border theme-border">
+                <select id="language-selector" onchange="changeLanguage(this.value)" class="bg-transparent text-xs text-gray-300 px-2 py-1 outline-none cursor-pointer rounded-full font-bold font-sans">
+                    <option value="en">English (EN)</option>
+                    <option value="ar">العربية (AR)</option>
+                </select>
+            </div>
+
+            <button onclick="createNewNotebook()" class="bg-white/10 hover:bg-white/15 text-xs text-white px-3 py-1.5 rounded-full font-semibold inline-flex items-center gap-1.5 transition">
+                <i data-lucide="plus" class="w-4 h-4"></i> <span data-i18n="newNotebook">New Notebook</span>
+            </button>
+            <button onclick="toggleSettingsModal()" class="p-2 hover:bg-white/5 rounded-full text-gray-400 transition" title="Settings">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-1 flex overflow-hidden">
+        
+        <!-- Sidebar Left: NotebookLM Sources list -->
+        <section id="left-sidebar" class="w-80 sidebar-transition flex-shrink-0 border-r theme-border theme-bg-sidebar flex flex-col">
+            <div class="p-4 border-b theme-border flex items-center justify-between">
+                <h2 class="font-semibold text-white text-sm flex items-center gap-2"><span data-i18n="sources">Sources</span> <span id="sources-badge" class="bg-white/10 text-xs px-2 py-0.5 rounded-full text-cyan-400 font-bold">0</span></h2>
+                <button onclick="toggleLeftSidebar()" class="p-1.5 hover:bg-white/5 rounded text-gray-400 transition"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+            </div>
+            
+            <div class="p-4 flex flex-col gap-3 flex-1 overflow-y-auto">
+                <button onclick="openAddSourceModal()" class="w-full bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-xs text-cyan-400 py-3 rounded-xl font-bold flex items-center justify-center gap-2 transition font-sans">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i> <span data-i18n="addSource">Add Source Material</span>
+                </button>
+                
+                <div id="sources-container" class="space-y-2.5">
+                    <!-- Grounded sources populated dynamically -->
+                </div>
+                
+                <hr class="border-slate-800 my-2" />
+                
+                <div class="space-y-2">
+                    <p class="text-[10px] text-sky-400 font-bold uppercase tracking-wider" data-i18n="quickTemplates">Quick Templates</p>
+                    <button onclick="addMockSource('Photosynthesis')" class="w-full text-left bg-slate-900/50 hover:bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center justify-between text-gray-300 transition font-medium">
+                        <span class="flex items-center gap-2"><i data-lucide="leaf" class="w-4 h-4 text-emerald-400"></i> <span data-i18n="tempPhotosynthesis">Photosynthesis Guide</span></span>
+                        <i data-lucide="plus" class="w-3.5 h-3.5 text-gray-500"></i>
+                    </button>
+                    <button onclick="addMockSource('Quantum Computing')" class="w-full text-left bg-slate-900/50 hover:bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center justify-between text-gray-300 transition font-medium">
+                        <span class="flex items-center gap-2"><i data-lucide="atom" class="w-4 h-4 text-cyan-400"></i> <span data-i18n="tempQuantum">Quantum Basics</span></span>
+                        <i data-lucide="plus" class="w-3.5 h-3.5 text-gray-500"></i>
+                    </button>
+                    <button onclick="addMockSource('AI Agents')" class="w-full text-left bg-slate-900/50 hover:bg-slate-900 border border-slate-800 p-2.5 rounded-xl flex items-center justify-between text-gray-300 transition font-medium">
+                        <span class="flex items-center gap-2"><i data-lucide="cpu" class="w-4 h-4 text-pink-400"></i> <span data-i18n="tempAI">AI Agent Briefing</span></span>
+                        <i data-lucide="plus" class="w-3.5 h-3.5 text-gray-500"></i>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sidebar Left Reopen Trigger Button -->
+        <button id="left-sidebar-toggle-btn" onclick="toggleLeftSidebar()" class="hidden bg-slate-900 border-r border-y theme-border h-12 w-4 items-center justify-center text-gray-400 hover:text-white hover:bg-slate-800 z-10 self-center rounded-r-md">
+            <i data-lucide="chevron-right" class="w-3 h-3"></i>
+        </button>
+
+        <!-- Column 2: Chat Assistant Panel (Middle) -->
+        <section class="flex-1 flex flex-col theme-bg-main overflow-hidden relative">
+            <div id="chat-workspace-viewport" class="flex-1 overflow-y-auto p-6 flex flex-col">
+                
+                <div id="chat-welcome" class="my-auto text-center max-w-xl mx-auto space-y-6 animate-fade-in">
+                    <div class="w-16 h-16 rounded-2xl theme-accent-bg flex items-center justify-center text-white mx-auto shadow-lg shadow-cyan-500/10">
+                        <i data-lucide="bot" class="w-8 h-8 text-black"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold text-white tracking-tight" data-i18n="appTitle">Kinetik-Novella Grounded Studio</h1>
+                        <p class="text-gray-400 text-xs mt-2 max-w-sm mx-auto leading-relaxed font-semibold" data-i18n="appDesc">
+                            Ask questions, build slide decks, generate deep quizzes, or listen to synthetic co-hosts talk about your materials.
+                        </p>
+                    </div>
+                    <button id="quick-prompt-btn" onclick="useQuickPrompt('Make a 10 slide presentation with a purple background, a 10-question quiz, notes, and a mindmap.')" class="bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 p-4 rounded-xl text-left text-xs text-cyan-300 font-bold w-full flex items-center justify-between transition font-sans">
+                        <span data-i18n="quickActionText">✨ Instantly Synthesize: 10 Slides + 10-Question Quiz + Maps + Notes</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div id="chat-messages-container" class="space-y-4 flex-1 hidden max-w-2xl mx-auto w-full">
+                    <!-- Dynamic chat thread -->
+                </div>
+            </div>
+
+            <!-- Floating Kinetik-Novella Input Bar -->
+            <div class="p-4 sm:p-6 border-t theme-border bg-slate-950/20">
+                <div id="chat-box-container" class="max-w-2xl mx-auto relative bg-slate-900 border border-slate-800 focus-within:border-cyan-500/50 rounded-2xl p-3 flex flex-col gap-2 transition shadow-xl">
+                    <textarea id="chat-input" rows="1" placeholder="Ask Kinetik-Novella Studio..." data-i18n-placeholder="inputPlaceholder"
+                        class="bg-transparent text-sm text-white focus:outline-none w-full resize-none placeholder-gray-500 px-1 py-1 font-semibold"></textarea>
+                    
+                    <div class="flex items-center justify-between border-t border-slate-800 pt-2 px-1 gap-2 flex-wrap">
+                        <div class="flex items-center gap-2">
+                            <span class="text-[10px] text-gray-500 inline-flex items-center gap-1.5 font-bold bg-slate-950 px-2.5 py-1 rounded-full border border-slate-800 select-none">
+                                <i data-lucide="database" class="w-3.5 h-3.5 text-cyan-400"></i>
+                                <span id="chat-sources-text">0 sources loaded</span>
+                            </span>
+                            
+                            <!-- Interactive Educational Debate Mode Toggle -->
+                            <button id="debate-toggle-btn" onclick="toggleDebateMode()" class="text-[10px] text-gray-500 inline-flex items-center gap-1.5 font-bold bg-slate-950 px-2.5 py-1 rounded-full border border-slate-800 select-none hover:text-rose-400 hover:border-rose-500/30 transition duration-200">
+                                <i data-lucide="swords" class="w-3.5 h-3.5"></i>
+                                <span id="debate-toggle-text">Debate Mode: Off</span>
+                            </button>
+                        </div>
+                        <button onclick="submitChatMessage()" class="p-2 bg-cyan-500 hover:bg-cyan-400 text-black rounded-full transition shadow-md"><i data-lucide="arrow-right" class="w-4 h-4"></i></button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sidebar Right Reopen Trigger Button -->
+        <button id="right-sidebar-toggle-btn" onclick="toggleRightSidebar()" class="hidden bg-slate-900 border-l border-y theme-border h-12 w-4 items-center justify-center text-gray-400 hover:text-white hover:bg-slate-800 z-10 self-center rounded-l-md font-bold">
+            <i data-lucide="chevron-left" class="w-3 h-3"></i>
+        </button>
+
+        <!-- Column 3: Studio Panel (Right) -->
+        <section id="right-sidebar" class="w-96 sidebar-transition flex-shrink-0 border-l theme-border theme-bg-sidebar flex flex-col relative animate-fade-in">
+            <div id="studio-standard-wrapper" class="flex flex-col h-full overflow-hidden">
+                <div class="p-4 border-b theme-border flex items-center justify-between flex-shrink-0 bg-black/5 animate-pulse">
+                    <h2 class="font-semibold text-white text-sm flex items-center gap-2">
+                        <span data-i18n="studioTitle">Studio Guide & Features</span> 
+                        <span id="studio-status-dot" class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-sm animate-pulse"></span>
+                    </h2>
+                    <button onclick="toggleRightSidebar()" class="p-1 hover:bg-white/5 rounded text-gray-400 transition"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                </div>
+                
+                <div id="studio-output-container" class="flex-1 overflow-y-auto p-4 flex flex-col">
+                    
+                    <!-- Persistent Studio Guide Tabs Features (Always Visible) -->
+                    <div id="studio-quick-actions" class="grid grid-cols-3 gap-2 mb-4 font-bold text-gray-300">
+                        <button onclick="triggerStudioTool('Audio Overview')" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500/50 flex flex-col items-center transition group">
+                            <i data-lucide="audio-lines" class="w-4 h-4 text-emerald-400 mb-1 group-hover:scale-110 transition"></i>
+                            <span class="text-[10px]" data-i18n="tabPodcast">Podcast</span>
+                        </button>
+                        <button onclick="triggerStudioTool('Presentation')" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500/50 flex flex-col items-center transition group">
+                            <i data-lucide="presentation" class="w-4 h-4 text-pink-400 mb-1 group-hover:scale-110 transition"></i>
+                            <span class="text-[10px]" data-i18n="tabSlides">Slides</span>
+                        </button>
+                        <button onclick="triggerStudioTool('Quiz')" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500/50 flex flex-col items-center transition group">
+                            <i data-lucide="help-circle" class="w-4 h-4 text-cyan-400 mb-1 group-hover:scale-110 transition"></i>
+                            <span class="text-[10px]" data-i18n="tabQuiz">Quiz</span>
+                        </button>
+                        <button onclick="triggerStudioTool('Study Notes')" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500/50 flex flex-col items-center transition group">
+                            <i data-lucide="sticky-note" class="w-4 h-4 text-amber-400 mb-1 group-hover:scale-110 transition"></i>
+                            <span class="text-[10px]" data-i18n="tabNotes">Notes</span>
+                        </button>
+                        <button onclick="triggerStudioTool('Mind Map')" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500/50 flex flex-col items-center transition group">
+                            <i data-lucide="network" class="w-4 h-4 text-indigo-400 mb-1 group-hover:scale-110 transition"></i>
+                            <span class="text-[10px]" data-i18n="tabMap">Mind Map</span>
+                        </button>
+                        <button onclick="triggerStudioTool('Video Overview')" class="p-2 rounded-xl bg-slate-900 border border-slate-800 hover:border-cyan-500/50 flex flex-col items-center transition group">
+                            <i data-lucide="video" class="w-4 h-4 text-fuchsia-400 mb-1 group-hover:scale-110 transition"></i>
+                            <span class="text-[10px]" data-i18n="tabVideo">Video</span>
+                        </button>
+                    </div>
+
+                    <div id="studio-empty-state" class="my-auto text-center text-gray-500 space-y-2 py-8">
+                        <i data-lucide="wand-2" class="w-8 h-8 mx-auto opacity-20"></i>
+                        <p class="text-xs" data-i18n="studioPrompt">Click any Studio Tab Guide above or write in chat to synthesize custom study aids.</p>
+                    </div>
+
+                    <!-- Hub layout lists -->
+                    <div id="artifact-cards-list" class="space-y-3"></div>
+                    
+                    <!-- Dynamic rendering outputs -->
+                    <div id="studio-active-title" class="hidden text-xs font-bold text-cyan-400 mb-2 uppercase tracking-wide">Active Workspace</div>
+                    <div id="studio-display-area" class="hidden mt-4 pt-4 border-t border-slate-800 font-sans text-xs"></div>
+                </div>
+                
+                <div class="p-4 border-t theme-border flex justify-center bg-slate-950/20 flex-shrink-0">
+                    <button onclick="openAddNoteModal()" class="w-full max-w-xs bg-slate-900 hover:bg-slate-800 border border-slate-800 text-white py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition">
+                        <i data-lucide="sticky-note" class="w-4 h-4 text-amber-400"></i> <span data-i18n="addPersonalNote">Add personal study note</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Fullscreen Quiz Takeover overlay -->
+            <div id="studio-quiz-fullscreen-wrapper" class="hidden absolute inset-0 bg-[#0c1524] z-25 flex flex-col font-sans text-xs">
+                <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950/20">
+                    <button onclick="closeFullscreenQuiz()" class="text-xs text-gray-400 hover:text-white flex items-center gap-1.5 transition font-bold font-sans">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i> <span data-i18n="backToStudio">Back to Studio Hub</span>
+                    </button>
+                    <span id="quiz-header-title" class="text-xs font-bold text-cyan-400">Takeover Quiz</span>
+                </div>
+                <div id="quiz-fullscreen-content" class="flex-1 overflow-y-auto p-6"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal Layer: Add Source document details -->
+    <div id="add-source-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4 font-sans text-xs">
+        <div class="bg-slate-900 rounded-2xl w-full max-w-lg border border-slate-800 shadow-2xl overflow-hidden flex flex-col font-sans">
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="plus-circle" class="text-cyan-400"></i> <span data-i18n="addDoc">Add Source Document</span></h3>
+                <button onclick="closeAddSourceModal()" class="text-gray-400 hover:text-white transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <div class="p-5 space-y-4 flex-1">
+                <div class="flex gap-2 border-b border-slate-800 pb-2 font-bold font-semibold">
+                    <button onclick="switchSourceTab('text')" id="tab-btn-text" class="text-xs font-bold theme-text-accent border-b-2 border-cyan-500 pb-2 px-3 transition-all" data-i18n="tabPaste">Paste Text</button>
+                    <button onclick="switchSourceTab('link')" id="tab-btn-link" class="text-xs font-bold text-gray-400 pb-2 px-3 transition-all" data-i18n="tabLink">Web Link</button>
+                    <button onclick="switchSourceTab('file')" id="tab-btn-file" class="text-xs font-bold text-gray-400 pb-2 px-3 transition-all" data-i18n="tabPreset">Preset Upload</button>
+                </div>
+
+                <div id="source-tab-text" class="space-y-3 font-semibold">
+                    <div>
+                        <label class="block text-[10px] text-gray-400 mb-1.5 uppercase font-bold" data-i18n="docTitle">Document Title</label>
+                        <input id="source-text-title" type="text" placeholder="e.g. Photosynthesis lecture notes" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500/50" />
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-gray-400 mb-1.5 uppercase font-bold" data-i18n="docContents">Body Contents</label>
+                        <textarea id="source-text-body" rows="6" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none focus:border-cyan-500/50" placeholder="Paste structural text or document contents..."></textarea>
+                    </div>
+                </div>
+
+                <div id="source-tab-link" class="space-y-3 hidden font-semibold">
+                    <div>
+                        <label class="block text-[10px] text-gray-400 mb-1.5 uppercase font-bold" data-i18n="pasteWeb">Paste Public web URL</label>
+                        <input id="source-link-url" type="url" placeholder="https://en.wikipedia.org/wiki/Photosynthesis" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500/50" />
+                    </div>
+                </div>
+
+                <div id="source-tab-file" class="space-y-3 hidden font-semibold">
+                    <div class="border border-dashed border-slate-800 rounded-xl p-6 text-center hover:border-cyan-500/50 transition cursor-pointer" onclick="triggerMockUploadPreset()">
+                        <i data-lucide="upload-cloud" class="w-8 h-8 mx-auto text-cyan-400 mb-2 animate-bounce"></i>
+                        <p class="text-xs text-white font-bold" data-i18n="selectFileText">Select Simulated File Preset</p>
+                        <p class="text-[10px] text-gray-500 mt-1">PDF, TXT, or DOCX formats</p>
+                    </div>
+                    <div class="bg-black/20 p-3 rounded-xl border border-slate-800">
+                        <span class="text-[10px] text-gray-400 block mb-1" data-i18n="presetDoc">Preset Documents:</span>
+                        <select id="mock-file-preset" class="w-full bg-slate-950 border border-slate-800 text-xs text-white rounded p-1.5 focus:outline-none font-bold">
+                            <option value="quantum">Quantum Computing Basics.pdf (Academic Briefing)</option>
+                            <option value="neuroscience">Synaptic Plasticity Outlines.txt (Research Notes)</option>
+                            <option value="climate">Climate Resiliency Policy.docx (Policy Draft)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-5 border-t border-slate-800 flex justify-end gap-3 flex-shrink-0 font-bold">
+                <button onclick="closeAddSourceModal()" class="px-4 py-2 text-xs text-gray-400 hover:text-white transition" data-i18n="cancel">Cancel</button>
+                <button onclick="addNewSource()" class="bg-cyan-500 hover:bg-cyan-400 text-black px-5 py-2 rounded-xl text-xs transition shadow-lg shadow-cyan-500/10" data-i18n="add">Add Material</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Layer: Write Note -->
+    <div id="add-note-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4 font-sans text-xs">
+        <div class="bg-slate-900 rounded-2xl w-full max-w-md border border-slate-800 shadow-2xl overflow-hidden flex flex-col font-sans">
+            <div class="p-5 border-b border-slate-800 flex items-center justify-between font-bold">
+                <h3 class="text-sm font-bold text-white flex items-center gap-2"><i data-lucide="sticky-note" class="text-amber-400"></i> <span data-i18n="addNote">Write personal study note</span></h3>
+                <button onclick="closeAddNoteModal()" class="text-gray-400 hover:text-white transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <div class="p-5 space-y-4 flex-1">
+                <div>
+                    <label class="block text-[10px] text-gray-400 mb-1.5 uppercase font-bold" data-i18n="noteTitle">Note Title</label>
+                    <input id="note-title" type="text" placeholder="e.g. Calvin Cycle memory keys" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-cyan-500/50 font-semibold" />
+                </div>
+                <div>
+                    <label class="block text-[10px] text-gray-400 mb-1.5 uppercase font-bold" data-i18n="noteBody">Note Body</label>
+                    <textarea id="note-body" rows="5" placeholder="Draft your synthesis, keywords, exam ideas, or outlines here..." class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white focus:outline-none resize-none focus:border-cyan-500/50"></textarea>
+                </div>
+            </div>
+
+            <div class="p-5 border-t border-slate-800 flex justify-end gap-3 flex-shrink-0 font-bold">
+                <button onclick="closeAddNoteModal()" class="px-4 py-2 text-xs text-gray-400 hover:text-white transition" data-i18n="cancel">Cancel</button>
+                <button onclick="saveNoteToSources()" class="bg-amber-500 hover:bg-amber-400 text-black px-5 py-2 rounded-xl text-xs transition shadow-lg shadow-amber-500/10" data-i18n="saveNote">Save Note</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Layer: Settings General -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50 p-4 font-sans text-xs">
+        <div class="bg-slate-900 rounded-2xl w-full max-w-sm border border-slate-800 p-6 space-y-4 animate-fade-in shadow-2xl">
+            <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+                <h3 class="text-white font-bold flex items-center gap-2"><i data-lucide="settings" class="text-cyan-400"></i> <span data-i18n="settings">Settings Panel</span></h3>
+                <button onclick="toggleSettingsModal()" class="text-gray-400 hover:text-white transition"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="space-y-3 font-semibold">
+                <p class="text-gray-400 leading-relaxed text-[11px]" data-i18n="settingsDesc">Customize hosts, podcast speeds, or clear cached sandboxes.</p>
+                <div class="p-2 bg-slate-950 rounded border border-slate-800 text-[10px] text-cyan-300">
+                    🔑 Web Speech Synthesis is active. No external API keys needed!
+                </div>
+            </div>
+            <div class="flex justify-end pt-2">
+                <button onclick="toggleSettingsModal()" class="bg-white/10 px-4 py-2 rounded-lg text-white font-bold hover:bg-white/15 transition" data-i18n="close">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Toast Notification Box -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <script>
+        const apiKey = ""; 
+        let currentLang = 'en';
+        let sources = [];
+        let chatHistory = [];
+        let activeArtifacts = [];
+        let quizData = [];
+        let userAnswers = {};
+        let quizSubmitted = false;
+        let currentSlide = 0;
+        let mockSlides = [];
+        let podcastScript = [];
+        let isAudioPlaying = false;
+        let audioProgress = 0;
+        let audioPlayInterval = null;
+        let scriptIndex = 0;
+        let isLeftSidebarCollapsed = false;
+        let isRightSidebarCollapsed = false;
+        let activeTab = 'text';
+
+        // Grounded preset files for high-fidelity simulation
+        const mockPresets = {
+            'Photosynthesis': {
+                title: "Photosynthesis Overview.txt",
+                body: "Photosynthesis is the key biochemical process where green plants, algae, and cyanobacteria use solar radiation to convert carbon dioxide ($CO_2$) and water ($H_2O$) into glucose sugars ($C_6H_{12}O_6$) and release oxygen gas ($O_2$) as a vital byproduct. It has two main pathways: light-dependent reactions (H2O split in thylakoid membranes, generating ATP and NADPH) and light-independent reactions (carbon dioxide fixed in the stroma by Rubisco)."
+            },
+            'Quantum Computing': {
+                title: "Quantum Basics Briefing.txt",
+                body: "Quantum computing represents an emerging paradigm utilizing quantum mechanics rules to execute information processing. Unlike classic bits representing 0 or 1, qubits exist in superpositions representing both simultaneously. When entangled, qubits maintain state correlations instantly across any distance. Decoherence remains the primary challenge, causing phase errors from environmental noise."
+            },
+            'AI Agents': {
+                title: "AI Agent Outlines.txt",
+                body: "Artificial Intelligence agents are autonomous software units powered by Large Language Models. They use Planning (step-by-step chain-of-thought decomposition), memory structures (short-term contexts, long-term vector embeddings databases), and Tool Use (calling external web APIs, running shell codes) to complete complex assignments."
+            },
+            'quantum': {
+                title: "Quantum Computing Basics.pdf",
+                body: "Introduction to Prime Factorization algorithms (Shor's) and database queries (Grover's) running on superconducting registers chilled near absolute zero."
+            },
+            'neuroscience': {
+                title: "Synaptic Plasticity Outlines.txt",
+                body: "LTP enhances postsynaptic receptors during memory formation."
+            },
+            'climate': {
+                title: "Climate Resiliency Policy.docx",
+                body: "Coastal barriers, smart power grids, and wetland restoration increase adaptation indices while lowering recovery timelines."
+            }
+        };
+
+        // Translation dictionary for dynamic bilingual support
+        const translations = {
+            en: {
+                saved: "Grounded Saved",
+                newNotebook: "New Notebook",
+                sources: "Sources",
+                addSource: "Add Source Material",
+                quickTemplates: "Quick Templates",
+                tempPhotosynthesis: "Photosynthesis Guide",
+                tempQuantum: "Quantum Basics",
+                tempAI: "AI Agent Briefing",
+                appTitle: "Kinetik-Novella Grounded Studio",
+                appDesc: "Ask questions, build slide decks, generate deep quizzes, or listen to synthetic co-hosts talk about your materials.",
+                quickActionText: "✨ Instantly Synthesize: 10 Slides + 10-Question Quiz + Maps + Notes",
+                inputPlaceholder: "Ask Kinetik-Novella Studio...",
+                studioTitle: "Studio Guide & Features",
+                tabPodcast: "Podcast",
+                tabSlides: "Slides",
+                tabQuiz: "Quiz",
+                tabNotes: "Notes",
+                tabMap: "Mind Map",
+                tabVideo: "Video",
+                studioPrompt: "Click any Studio Tab Guide above or write in chat to synthesize custom study aids.",
+                addPersonalNote: "Add personal study note",
+                backToStudio: "Back to Studio Hub",
+                addDoc: "Add Source Document",
+                tabPaste: "Paste Text",
+                tabLink: "Web Link",
+                tabPreset: "Preset Upload",
+                docTitle: "Document Title",
+                docContents: "Body Contents",
+                pasteWeb: "Paste Public web URL",
+                selectFileText: "Select Simulated File Preset",
+                presetDoc: "Preset Documents:",
+                cancel: "Cancel",
+                add: "Add Material",
+                addNote: "Write personal study note",
+                noteTitle: "Note Title",
+                noteBody: "Note Body",
+                saveNote: "Save Note",
+                settings: "Settings Panel",
+                settingsDesc: "Customize hosts, podcast speeds, or clear cached sandboxes.",
+                close: "Close"
+            },
+            ar: {
+                saved: "تم الحفظ بضمان",
+                newNotebook: "دفتر ملاحظات جديد",
+                sources: "المصادر",
+                addSource: "إضافة مادة مصدرية",
+                quickTemplates: "القوالب السريعة",
+                tempPhotosynthesis: "دليل التمثيل الضوئي",
+                tempQuantum: "أساسيات الكم",
+                tempAI: "ملخص وكلاء الذكاء الاصطناعي",
+                appTitle: "استوديو كينيتيك-نوفيلا المضمون",
+                appDesc: "اطرح الأسئلة، أو ابنِ العروض التقديمية، أو أنشئ اختبارات عميقة، أو استمع إلى مضيفين افتراضيين يناقشون موادك.",
+                quickActionText: "✨ تركيب فوري: 10 شرائح + اختبار من 10 أسئلة + خرائط + ملاحظات",
+                inputPlaceholder: "اسأل استوديو كينيتيك-نوفيلا...",
+                studioTitle: "دليل وميزات الاستوديو",
+                tabPodcast: "بودكاست",
+                tabSlides: "شرائح",
+                tabQuiz: "اختبار",
+                tabNotes: "ملاحظات",
+                tabMap: "خريطة ذهنية",
+                tabVideo: "فيديو",
+                studioPrompt: "انقر فوق أي دليل استوديو أعلاه أو اكتب في الدردشة لتوليد وسائل دراسية مخصصة.",
+                addPersonalNote: "إضافة ملاحظة دراسية شخصية",
+                backToStudio: "العودة إلى الاستوديو",
+                addDoc: "إضافة وثيقة مصدرية",
+                tabPaste: "لصق النص",
+                tabLink: "رابط ويب",
+                tabPreset: "تحميل قالب مسبق",
+                docTitle: "عنوان الوثيقة",
+                docContents: "محتويات النص",
+                pasteWeb: "لصق رابط ويب عام",
+                selectFileText: "اختر قالب ملف محاكاة",
+                presetDoc: "الوثائق المسبقة:",
+                cancel: "إلغاء",
+                add: "إضافة المادة",
+                addNote: "كتابة ملاحظة دراسية شخصية",
+                noteTitle: "عنوان الملاحظة",
+                noteBody: "محتوى الملاحظة",
+                saveNote: "حفظ الملاحظة",
+                settings: "لوحة الإعدادات",
+                settingsDesc: "تخصيص أصوات المضيفين وسرعة البودكاست وتطهير الذاكرة المؤقتة.",
+                close: "إغلاق"
+            }
+        };
+
+        // Video presenter variables and speech syncing
+        let isVideoPlaying = false;
+        let videoCurrentTime = 0;
+        let videoDuration = 45; // 45 seconds simulated
+        let videoPlayInterval = null;
+        let videoPlaybackRate = 1.0;
+        let selectedVideoLayout = "split"; // split, pip, fullslide, fullavatar
+        let selectedVideoAvatar = "sarah"; // sarah, alex, liam
+
+        // Structured interactive presentation slides
+        let pptSlides = [
+            { t: "Photosynthesis Overview", d: "Discovering how chlorophyll utilizes light radiation to transform gaseous molecules into life-sustaining glucose sugars.", bg: "#0b121f", text: "#f1f5f9" },
+            { t: "Chloroplast Matrix", d: "A detailed breakdown of the outer membranes, thylakoid systems, and carbon reduction stromal spaces.", bg: "#0f172a", text: "#f1f5f9" },
+            { t: "Photon Harvester", d: "How chlorophyll pigments trap blue-violet and red spectrum photons while reflecting green backlashes.", bg: "#1e1b4b", text: "#f1f5f9" },
+            { t: "Water Photolysis", d: "Grounded water molecules ($H_2O$) split inside thylakoid chambers to release free oxygen ($O_2$).", bg: "#064e3b", text: "#f1f5f9" },
+            { t: "Energy Accumulation", d: "Charging dynamic ATP and NADPH chemical storage cells to power the carbon fixation loops.", bg: "#0c4a6e", text: "#f1f5f9" },
+            { t: "Calvin Cycle Stroma", d: "Fixing carbon dioxide ($CO_2$) within fluid stroma spaces utilizing chemical potential carriers.", bg: "#311042", text: "#f1f5f9" },
+            { t: "Rubisco Synthesis", d: "Understanding the enzymatic processes organizing organic carbon bounds.", bg: "#111827", text: "#f1f5f9" },
+            { t: "G3P Molecule Blocks", d: "Sustaining metabolic outputs by constructing structural plant starches and carbohydrates.", bg: "#1c1917", text: "#f1f5f9" },
+            { t: "Gaseous Exchange Regulation", d: "How plant guard cells regulate stomatal apertures under extreme UV indices.", bg: "#062f4f", text: "#f1f5f9" },
+            { t: "Homeostasis Balance", d: "The global ecological impact of green plant respiration on planetary atmospheric ratios.", bg: "#2d0b00", text: "#f1f5f9" }
+        ];
+
+        // Synced timelines for Kinetik-Novella's video slides & captions
+        let videoTimeline = [
+            { time: 0, text: "Welcome Scholars! Today we analyze Photosynthesis as a complete planetary engine.", slideTitle: "Grounded Solar Matrix", slideContent: "Reviewing light wavelengths and synthetic electron transfers." },
+            { time: 10, text: "As photons enter our chloroplast membranes, thylakoids charge up molecular batteries.", slideTitle: "Light Reactions Stage", slideContent: "Water splits: $$2\\text{H}_2\\text{O} \\rightarrow 4\\text{H}^+ + 4e^- + \\text{O}_2$$" },
+            { time: 22, text: "These charged ATP and NADPH batteries carry current to the Rubisco catalyst engine.", slideTitle: "Stromal Fixation Pathway", slideContent: "Fixing gaseous carbon atoms into organized carbohydrates." },
+            { time: 32, text: "Ultimately, plant species maintain clean atmospheric balance across our ecosystems.", slideTitle: "Biosphere Homeostasis", slideContent: "Stabilizing carbon ratios cleanly for global life support." }
+        ];
+
+        let isDebateMode = false;
+
+        function toggleDebateMode() {
+            isDebateMode = !isDebateMode;
+            const btn = document.getElementById('debate-toggle-btn');
+            const text = document.getElementById('debate-toggle-text');
+            const inputContainer = document.getElementById('chat-box-container');
+            
+            if (isDebateMode) {
+                btn.className = "text-[10px] text-rose-400 inline-flex items-center gap-1.5 font-bold bg-rose-950/20 border border-rose-500/40 rounded-full px-2.5 py-1 select-none animate-pulse font-sans";
+                text.innerText = currentLang === 'ar' ? "وضع المناظرة: مفعل" : "Debate Mode: Active";
+                if (inputContainer) {
+                    inputContainer.classList.add('border-rose-500/40', 'shadow-[0_0_15px_rgba(244,63,94,0.15)]');
+                }
+                showToast(currentLang === 'ar' ? "تم تفعيل وضع المناظرة فكرياً!" : "Educational Sparring Mode active! Bring on your arguments.");
+            } else {
+                btn.className = "text-[10px] text-gray-500 inline-flex items-center gap-1.5 font-bold bg-slate-950 px-2.5 py-1 rounded-full border border-slate-800 select-none hover:text-red-400 hover:border-red-500/30 transition duration-200 font-sans";
+                text.innerText = currentLang === 'ar' ? "وضع المناظرة: مغلق" : "Debate Mode: Off";
+                if (inputContainer) {
+                    inputContainer.classList.remove('border-rose-500/40', 'shadow-[0_0_15px_rgba(244,63,94,0.15)]');
+                }
+                showToast(currentLang === 'ar' ? "تم إغلاق وضع المناظرة." : "Debate Mode deactivated. Returned to grounded analysis.");
+            }
+            lucide.createIcons();
+        }
+
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = "flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-2xl text-xs font-semibold bg-slate-900 border border-cyan-500/20 text-cyan-400 transform transition-all duration-300 translate-y-2 opacity-0";
+            toast.innerHTML = `<i data-lucide="info" class="w-4 h-4"></i> <span>${msg}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 50);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function toggleSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.toggle('hidden');
+            modal.classList.toggle('flex');
+            lucide.createIcons();
+        }
+
+        function toggleLeftSidebar() {
+            const sidebar = document.getElementById('left-sidebar');
+            const toggleBtn = document.getElementById('left-sidebar-toggle-btn');
+            isLeftSidebarCollapsed = !isLeftSidebarCollapsed;
+            if (isLeftSidebarCollapsed) {
+                sidebar.style.width = '0px';
+                sidebar.classList.add('overflow-hidden', 'border-r-0');
+                toggleBtn.classList.remove('hidden');
+                toggleBtn.classList.add('flex');
+            } else {
+                sidebar.style.width = '320px';
+                sidebar.classList.remove('overflow-hidden', 'border-r-0');
+                toggleBtn.classList.add('hidden');
+            }
+        }
+
+        function toggleRightSidebar() {
+            const sidebar = document.getElementById('right-sidebar');
+            const toggleBtn = document.getElementById('right-sidebar-toggle-btn');
+            isRightSidebarCollapsed = !isRightSidebarCollapsed;
+            if (isRightSidebarCollapsed) {
+                sidebar.style.width = '0px';
+                sidebar.classList.add('overflow-hidden', 'border-l-0');
+                toggleBtn.classList.remove('hidden');
+                toggleBtn.classList.add('flex');
+            } else {
+                sidebar.style.width = '384px';
+                sidebar.classList.remove('overflow-hidden', 'border-l-0');
+                toggleBtn.classList.add('hidden');
+            }
+        }
+
+        function changeTheme(theme) {
+            const root = document.documentElement;
+            if (theme === 'ultraviolet') {
+                root.style.setProperty('--accent-color', '#a855f7');
+                root.style.setProperty('--bg-main', '#0f0720');
+                root.style.setProperty('--bg-sidebar', '#180a30');
+                root.style.setProperty('--border-color', '#3c1460');
+            } else if (theme === 'aurora') {
+                root.style.setProperty('--accent-color', '#10b981');
+                root.style.setProperty('--bg-main', '#02120e');
+                root.style.setProperty('--bg-sidebar', '#041f1a');
+                root.style.setProperty('--border-color', '#114539');
+            } else if (theme === 'volcanic') {
+                root.style.setProperty('--accent-color', '#ef4444');
+                root.style.setProperty('--bg-main', '#100f11');
+                root.style.setProperty('--bg-sidebar', '#1c1a1d');
+                root.style.setProperty('--border-color', '#363238');
+            } else {
+                root.style.setProperty('--accent-color', '#06b6d4');
+                root.style.setProperty('--bg-main', '#0b121f');
+                root.style.setProperty('--bg-sidebar', '#0f182a');
+                root.style.setProperty('--border-color', '#1e293b');
+            }
+            showToast("Theme updated dynamically!");
+        }
+
+        function changeLanguage(lang) {
+            currentLang = lang;
+            document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+            
+            // Auto trigger Aurora Green for Arabic, Midnight Blue for English
+            if (lang === 'ar') {
+                changeTheme('aurora');
+                document.getElementById('theme-selector').value = 'aurora';
+            } else {
+                changeTheme('midnight');
+                document.getElementById('theme-selector').value = 'midnight';
+            }
+            
+            // Map text dynamically based on translations directory
+            const elements = document.querySelectorAll('[data-i18n]');
+            elements.forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[lang] && translations[lang][key]) {
+                    el.innerText = translations[lang][key];
+                }
+            });
+
+            // Map placeholders
+            const inputs = document.querySelectorAll('[data-i18n-placeholder]');
+            inputs.forEach(input => {
+                const key = input.getAttribute('data-i18n-placeholder');
+                if (translations[lang] && translations[lang][key]) {
+                    input.setAttribute('placeholder', translations[lang][key]);
+                }
+            });
+
+            // Translate debate mode toggle button if updated
+            const text = document.getElementById('debate-toggle-text');
+            if (isDebateMode) {
+                text.innerText = lang === 'ar' ? "وضع المناظرة: مفعل" : "Debate Mode: Active";
+            } else {
+                text.innerText = lang === 'ar' ? "وضع المناظرة: مغلق" : "Debate Mode: Off";
+            }
+
+            // Re-synthesize existing outputs to reflect translation instantly!
+            synthesizeGroundedData();
+            showToast(lang === 'ar' ? "تم تحويل اللغة إلى العربية" : "Language switched to English");
+        }
+
+        // Helper to detect if a text block contains mostly Arabic characters
+        function detectLanguage(text) {
+            const arabicPattern = /[\u0600-\u06FF]/;
+            return arabicPattern.test(text) ? 'ar' : 'en';
+        }
+
+        // Helper to extract a single keyword for dynamic questions
+        function extractKeyword(sentence, isArabic = false) {
+            const words = sentence.split(/\s+/).map(w => w.replace(/[^a-zA-Z\u0600-\u06FF]/g, "")).filter(w => w.length > (isArabic ? 3 : 5));
+            return words[0] || (isArabic ? "الموضوع المستهدف" : "Target Subject Matter");
+        }
+
+        // Helper to extract clean slide titles
+        function extractSlideTitle(sentence, idx, isArabic = false) {
+            const words = sentence.split(/\s+/).map(w => w.replace(/[^a-zA-Z\u0600-\u06FF]/g, "")).filter(w => w.length > (isArabic ? 3 : 4));
+            if (words.length >= 2) {
+                return `${words[0].charAt(0).toUpperCase() + words[0].slice(1)} ${words[1].charAt(0).toUpperCase() + words[1].slice(1)}`;
+            }
+            return isArabic ? `ركيزة الدراسة ${idx}` : `Study Pillar ${idx}`;
+        }
+
+        // NEW: Grounded Dynamic Synthesis Compiler (Bilingual Support)!
+        // Automatically parses the active source document and rebuilds ALL 6 Study Guides dynamically in either AR or EN!
+        function synthesizeGroundedData() {
+            if (sources.length === 0) {
+                // Ensure there is always a baseline document to parse
+                sources.push({
+                    title: currentLang === 'ar' ? "ملخص التمثيل الضوئي.txt" : "Photosynthesis Overview.txt",
+                    body: currentLang === 'ar' ? "التمثيل الضوئي هو عملية حيوية حاسمة تقوم من خلالها النباتات الخضراء والطحالب بامتصاص الإشعاع الشمسي وتحويل ثاني أكسيد الكربون ($CO_2$) والماء ($H_2O$) إلى سكريات الجلوكوز ($C_6H_{12}O_6$) مع إطلاق غاز الأكسجين ($O_2$) كمنتج ثانوي أساسي. تحتوي هذه الدورة على مسارين: تفاعلات الضوء وتفاعلات تثبيت الكربون بواسطة إنزيم الروبيسكو." : mockPresets['Photosynthesis'].body
+                });
+            }
+
+            const activeDoc = sources[sources.length - 1];
+            const text = activeDoc.body;
+            const docTitle = activeDoc.title.replace(".txt", "").replace(".pdf", "").replace(".docx", "");
+            
+            // Auto detect language of source text
+            const textLang = detectLanguage(text);
+            const isAr = textLang === 'ar';
+
+            // Parse document into individual sentences
+            let sentences = text.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > (isAr ? 6 : 10));
+            if (sentences.length < 5) {
+                sentences = isAr ? [
+                    "مقدمة في الميكانيكا والمعلمات الأساسية لهذا الموضوع.",
+                    "تحليل المكونات الرئيسية والتفاعلات التحفيزية ونماذج التخزين.",
+                    "استكشاف مؤشرات الامتثال في العالم الحقيقي والمسارات والمقاييس.",
+                    "تحسين المتغيرات البيئية لتعظيم المخرجات الأيضية.",
+                    "توليف الاستنتاجات والحفاظ على نقاط التوازن النظامية."
+                ] : [
+                    "Introduction to the core mechanics and parameters of this subject.",
+                    "Analyzing primary components, catalytic reactions, and storage models.",
+                    "Exploring real-world compliance indicators, pathways, and metrics.",
+                    "Optimizing environmental variables to maximize metabolic outputs.",
+                    "Synthesizing conclusions and maintaining systemic balance points."
+                ];
+            }
+
+            // 1. DYNAMIC PRESENTATION SLIDES GENERATION (Bilingual)
+            pptSlides = [];
+            const bgPalettes = ["#0b121f", "#1e1b4b", "#064e3b", "#0c4a6e", "#2d0b00"];
+            for (let i = 0; i < 10; i++) {
+                const sIdx = i % sentences.length;
+                const slideTitlePrefix = isAr ? `الشريحة ${i+1}` : `Slide ${i+1}`;
+                pptSlides.push({
+                    t: `${slideTitlePrefix}: ${extractSlideTitle(sentences[sIdx], i+1, isAr)}`,
+                    d: `${sentences[sIdx]}. ${isAr ? 'تشكل هذه الركيزة علامة فارقة في دراستك المنهجية.' : 'This pillar forms a core structural milestone inside your study curriculum.'}`,
+                    bg: bgPalettes[i % bgPalettes.length],
+                    text: "#f1f5f9"
+                });
+            }
+
+            // 2. DYNAMIC QUIZ GENERATION (Bilingual)
+            quizData = [];
+            for (let i = 0; i < 10; i++) {
+                const sIdx = (i + 1) % sentences.length;
+                const sentence = sentences[sIdx];
+                const keyTerm = extractKeyword(sentence, isAr);
+                quizData.push({
+                    q: isAr ? `كيف توضح المادة المحددة دور "${keyTerm}"؟` : `How does the loaded material contextualize the role of "${keyTerm}"?`,
+                    a: [
+                        isAr ? `محددة بوضوح كالتالي: "${sentence.slice(0, 80)}..."` : `Specifically defined as: "${sentence.slice(0, 100)}..."`,
+                        isAr ? "كمعلمة حاملة غير مشحونة لا تملك أي إمكانات أيضية مباشرة." : "As an uncharged carrier parameter holding zero direct metabolic potential.",
+                        isAr ? "كمؤشر نظام قديم مصمم لإحداث انحراف في الطور البيئي." : "As a legacy system indicator designed to induce environmental phase drift."
+                    ],
+                    correct: 0,
+                    explanations: [
+                        isAr ? `صحيح! هذا يتماشى تمامًا مع المصدر: "${sentence}"` : `Correct! This aligns precisely with the source: "${sentence}"`,
+                        isAr ? "غير صحيح. يمثل هذا الخيار مضللًا عامًا بدلاً من الموضوع المحدد." : "Incorrect. This option represents a generic distractor rather than the specific topic.",
+                        isAr ? "غير صحيح. هذا فحص معلمة أساسية غير مرتبط." : "Incorrect. This is an unrelated baseline parameter check."
+                    ]
+                });
+            }
+
+            // 3. DYNAMIC PODCAST SCRIPT GENERATION (Bilingual)
+            podcastScript = isAr ? [
+                { spk: "Alice", txt: `مرحباً فهد، دعنا نستكشف وثيقتنا الجديدة: ${docTitle}.` },
+                { spk: "Bob", txt: `أهلاً أمل! من الرائع حقاً رؤية مخرجاتنا: "${sentences[0].slice(0, 80)}..."` },
+                { spk: "Alice", txt: `بالتأكيد، وتوضح السطور كيف أن: "${sentences[1 % sentences.length].slice(0, 80)}..."` },
+                { spk: "Bob", txt: `مذهل للغاية. يساعد هذا المخطط المنهجي في تسريع وتيرة التعلم لدينا.` },
+                { spk: "Alice", txt: `أوافقك الرأي. دعنا نتأكد من مراجعة هذه المفاهيم والركائز الأساسية بدقة!` }
+            ] : [
+                { spk: "Alice", txt: `Hi Bob, let's explore our new document: ${docTitle}.` },
+                { spk: "Bob", txt: `Absolutely Alice! It highlights key insights: "${sentences[0].slice(0, 100)}..."` },
+                { spk: "Alice", txt: `Yes, and it talks about how: "${sentences[1 % sentences.length].slice(0, 100)}..."` },
+                { spk: "Bob", txt: `Incredible. This systematic outline really streamlines our learning curve.` },
+                { spk: "Alice", txt: `Agreed. Let's make sure we study these primary milestones thoroughly!` }
+            ];
+
+            // 4. DYNAMIC VIDEO OVERVIEW TIMELINE GENERATION (Bilingual)
+            videoTimeline = isAr ? [
+                { time: 0, text: `مرحباً بكم أيها الطلاب! اليوم نناقش موضوع "${docTitle}".`, slideTitle: `مقدمة ${docTitle}`, slideContent: sentences[0] },
+                { time: 10, text: `بإلقاء نظرة فاحصة على وثيقتنا: "${sentences[1 % sentences.length].slice(0, 100)}..."`, slideTitle: "مراجعة تحليلية", slideContent: sentences[1 % sentences.length] },
+                { time: 22, text: `بشكل حاسم، تشير المصادر إلى: "${sentences[2 % sentences.length].slice(0, 100)}..."`, slideTitle: "المعايير الأساسية", slideContent: sentences[2 % sentences.length] },
+                { time: 32, text: `نستنتج من ذلك ضرورة توازن واستقرار هذه المفاهيم في دوراتنا القادمة.`, slideTitle: "ملخص مدمج", slideContent: "التحقق من المفاهيم لضمان الإتقان الكامل." }
+            ] : [
+                { time: 0, text: `Welcome scholars! Today we are discussing "${docTitle}".`, slideTitle: `${docTitle} Introduction`, slideContent: sentences[0] },
+                { time: 10, text: `Looking closer at our material: "${sentences[1 % sentences.length].slice(0, 120)}..."`, slideTitle: "Analytical Review", slideContent: sentences[1 % sentences.length] },
+                { time: 22, text: `Crucially, our sources outline: "${sentences[2 % sentences.length].slice(0, 120)}..."`, slideTitle: "Core Parameters", slideContent: sentences[2 % sentences.length] },
+                { time: 32, text: `We conclude by optimizing these elements to establish robust homeostasis.`, slideTitle: "Summary & Synthesis", slideContent: "Verifying concepts to secure complete mastery." }
+            ];
+
+            // Update DOM structures in real time based on parsed outputs
+            const activeView = document.getElementById('studio-active-title');
+            if (activeView && !document.getElementById('studio-display-area').classList.contains('hidden')) {
+                openFullscreenTakeover(activeView.innerText);
+            }
+        }
+
+        // UI update for sources list
+        function renderSources() {
+            document.getElementById('sources-badge').innerText = sources.length;
+            const container = document.getElementById('sources-container');
+            container.innerHTML = sources.map((s, idx) => `
+                <div class="p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-[10px] text-white flex items-center justify-between font-semibold font-sans">
+                    <span class="truncate pr-2">${s.title}</span>
+                    <button onclick="deleteSource(${idx})" class="text-gray-500 hover:text-red-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+            document.getElementById('chat-sources-text').innerText = `${sources.length} ${currentLang === 'ar' ? 'مصادر محملة' : 'sources loaded'}`;
+        }
+
+        async function submitChatMessage() {
+            const input = document.getElementById('chat-input');
+            const query = input.value.trim();
+            if (!query) return;
+
+            document.getElementById('chat-welcome').classList.add('hidden');
+            const messagesContainer = document.getElementById('chat-messages-container');
+            messagesContainer.classList.remove('hidden');
+
+            appendChatBubble("user", query);
+            input.value = "";
+
+            const lower = query.toLowerCase();
+            let tools = [];
+            if (lower.includes("slide") || lower.includes("presentation") || lower.includes("powerpoint")) tools.push("Presentation");
+            if (lower.includes("quiz") || lower.includes("test") || lower.includes("question")) tools.push("Quiz");
+            if (lower.includes("audio") || lower.includes("podcast")) tools.push("Audio Overview");
+            if (lower.includes("note") || lower.includes("summar")) tools.push("Study Notes");
+            if (lower.includes("map") || lower.includes("mindmap")) tools.push("Mind Map");
+            if (lower.includes("video") || lower.includes("avatar")) tools.push("Video Overview");
+
+            if (lower.includes("purple") || lower.includes("ultraviolet")) {
+                changeTheme('ultraviolet');
+                document.getElementById('theme-selector').value = 'ultraviolet';
+            }
+
+            // Fallback: load photosynthesis preset if no source loaded
+            if (sources.length === 0) {
+                sources.push({
+                    title: "Photosynthesis Guide.txt",
+                    body: mockPresets['Photosynthesis'].body
+                });
+                renderSources();
+            }
+
+            // Dynamically compile active source data on demand
+            synthesizeGroundedData();
+
+            // AI ENGINE DEBATE AGENTIC INTERACTION FOR SPARRING
+            const activeDoc = sources[sources.length - 1];
+            const systemPrompt = isDebateMode ? 
+                `You are Kinetik-Novella Spark, an advanced educational AI Sparring Agent. 
+                 Your job is to challenge the user's opinions, findings, or memory on the uploaded topic: "${activeDoc.body.slice(0, 400)}".
+                 Do NOT agree with the user's initial assumptions. Instead, find gaps in their logic, bring in outside educational facts (about general history, science, or physics), 
+                 and ask them 1 deep, open-ended question to help them master the topic. 
+                 Keep your response safe, healthy, and appropriate for users under 18 years old. No suggestive, violent, or hazardous content.`
+                : 
+                `You are Kinetik-Novella Studio, a helpful and precise educational document AI. 
+                 Answer the user's query utilizing information from the loaded source document: "${activeDoc.body.slice(0, 400)}".
+                 Keep your response safe, healthy, and appropriate for users under 18 years old. No suggestive, violent, or hazardous content.`;
+
+            // Setup thinking indicator animation
+            const thinkingId = appendChatBubble("assistant", "...");
+            const thinkingBubble = document.getElementById(thinkingId);
+            if (thinkingBubble) thinkingBubble.innerHTML = `<span class="animate-pulse">Thinking...</span>`;
+
+            try {
+                // Compile contents payload formatted for the Gemini API Turn history
+                const contents = chatHistory.map(ch => ({
+                    role: ch.role,
+                    parts: [{ text: ch.text }]
+                }));
+                contents.push({ role: "user", parts: [{ text: query }] });
+
+                const response = await callGemini(contents, systemPrompt);
+                const aiResponse = response.candidates?.[0]?.content?.parts?.[0]?.text || "Unable to formulate a response.";
+
+                if (thinkingBubble) {
+                    thinkingBubble.innerText = aiResponse;
+                }
+
+                // Add to history state
+                chatHistory.push({ role: "user", text: query });
+                chatHistory.push({ role: "model", text: aiResponse });
+
+                // Trigger artifacts workspace building in tandem
+                tools.forEach(t => {
+                    buildWorkspaceArtifact(t, query);
+                    setTimeout(() => openFullscreenTakeover(t), 400);
+                });
+
+            } catch (err) {
+                if (thinkingBubble) {
+                    // Fallback to locally synthesized interactive helper response if API connection is offline
+                    let fallbackResponse = isDebateMode ? 
+                        `Kinetik-Novella Spark [Sparring Mode Active]: That's an interesting point on ${extractKeyword(query, currentLang === 'ar')}, but have you fully considered alternative metabolic and physical parameters? Tell me how you would challenge this premise!`
+                        :
+                        `Kinetik-Novella Studio: Here is a synthesized overview based on your active document segment.`;
+                    
+                    thinkingBubble.innerText = fallbackResponse;
+                }
+                
+                tools.forEach(t => {
+                    buildWorkspaceArtifact(t, query);
+                    setTimeout(() => openFullscreenTakeover(t), 400);
+                });
+            }
+        }
+
+        function buildWorkspaceArtifact(type, query) {
+            document.getElementById('studio-empty-state').classList.add('hidden');
+            const id = Date.now();
+
+            if (!activeArtifacts.some(art => art.type === type)) {
+                activeArtifacts.push({ type, id, title: `Active ${type}` });
+                renderArtifactsHubList();
+            }
+        }
+
+        function renderArtifactsHubList() {
+            const list = document.getElementById('artifact-cards-list');
+            list.innerHTML = activeArtifacts.map(art => `
+                <div onclick="openFullscreenTakeover('${art.type}')" class="cursor-pointer bg-slate-900/50 border border-slate-800 p-4 rounded-xl flex items-center justify-between hover:border-cyan-500 transition shadow-md w-full select-none font-sans animate-fade-in">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="relative w-10 h-10 flex-shrink-0 flex items-center justify-center bg-slate-950/40 border border-slate-800 rounded-xl">
+                            <i data-lucide="${art.type === 'Quiz' ? 'help-circle' : art.type === 'Presentation' ? 'presentation' : art.type === 'Audio Overview' ? 'audio-lines' : art.type === 'Mind Map' ? 'network' : art.type === 'Study Notes' ? 'sticky-note' : 'video'}" class="w-4 h-4 text-cyan-400"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h4 class="text-xs font-bold text-white truncate">${art.title}</h4>
+                            <p class="text-[10px] text-gray-500 font-semibold mt-0.5">Click to view & run</p>
+                        </div>
+                    </div>
+                    <button onclick="event.stopPropagation(); removeArtifact('${art.type}')" class="text-gray-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-slate-950 transition"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function removeArtifact(type) {
+            activeArtifacts = activeArtifacts.filter(art => art.type !== type);
+            renderArtifactsHubList();
+            if (activeArtifacts.length === 0) {
+                document.getElementById('studio-empty-state').classList.remove('hidden');
+                document.getElementById('studio-display-area').classList.add('hidden');
+            }
+        }
+
+        function renderAudioPlayerWidget(container) {
+            container.innerHTML = `
+                <div class="bg-black/40 rounded-2xl border theme-border p-4 space-y-4 font-sans text-xs animate-fade-in">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-cyan-400 flex items-center gap-1.5 uppercase"><i data-lucide="radio" class="w-3.5 h-3.5 animate-pulse text-cyan-500"></i> Podcast Co-Host dialogue</span>
+                        <span class="text-[10px] text-gray-500 font-semibold font-mono">WebSpeech API</span>
+                    </div>
+                    <div class="bg-slate-900/90 rounded-xl h-24 flex items-center justify-center border theme-border p-4 relative overflow-hidden">
+                        <div id="waveform-anim" class="flex items-end gap-1 h-12 hidden">
+                            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+                            <div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div>
+                        </div>
+                        <div id="waveform-idle" class="flex flex-col items-center justify-center text-gray-500 text-center">
+                            <i data-lucide="music" class="w-5 h-5 mb-1 text-cyan-500/50"></i>
+                            <span class="text-[10px]">Podcast idle. Click Play to listen to Alice & Bob.</span>
+                        </div>
+                        <span id="speaker-tag" class="absolute bottom-2 left-3 bg-cyan-950 text-cyan-300 text-[10px] font-bold px-2 py-0.5 rounded border border-cyan-500/20 hidden">Speaker: Alice</span>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                            <div id="audio-progress" class="h-full bg-cyan-500 transition-all duration-300" style="width: 0%"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[10px] text-gray-500">
+                            <span id="audio-time">0:00</span><span>1:30</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-center gap-4">
+                        <button onclick="toggleAudioPlayback()" id="play-button" class="w-12 h-12 bg-cyan-500 hover:bg-cyan-400 text-black rounded-full flex items-center justify-center transition shadow-lg shadow-cyan-500/20">
+                            <i data-lucide="play" class="w-6 h-6 ml-0.5"></i>
+                        </button>
+                    </div>
+                    <div class="bg-black/30 p-3 rounded-xl border theme-border space-y-2">
+                        <span class="text-[10px] font-bold text-gray-400 block uppercase">Real-time Transcript</span>
+                        <div id="transcription-text" class="text-[11px] text-gray-300 italic leading-relaxed">Click Play to stream synthesized hosts.</div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+            scriptIndex = 0;
+            audioProgress = 0;
+        }
+
+        function toggleAudioPlayback() {
+            isAudioPlaying = !isAudioPlaying;
+            const playBtn = document.getElementById('play-button');
+            const waveAnim = document.getElementById('waveform-anim');
+            const waveIdle = document.getElementById('waveform-idle');
+            const spkTag = document.getElementById('speaker-tag');
+
+            if (isAudioPlaying) {
+                if (playBtn) playBtn.innerHTML = '<i data-lucide="pause" class="w-6 h-6"></i>';
+                if (waveAnim) waveAnim.classList.remove('hidden');
+                if (waveIdle) waveIdle.classList.add('hidden');
+                if (spkTag) spkTag.classList.remove('hidden');
+                playDialogueUtterance(scriptIndex);
+            } else {
+                if (playBtn) playBtn.innerHTML = '<i data-lucide="play" class="w-6 h-6 ml-0.5"></i>';
+                if (waveAnim) waveAnim.classList.add('hidden');
+                if (waveIdle) waveIdle.classList.remove('hidden');
+                if (spkTag) spkTag.classList.add('hidden');
+                window.speechSynthesis.cancel();
+            }
+            lucide.createIcons();
+        }
+
+        function playDialogueUtterance(index) {
+            if (!isAudioPlaying) return;
+            if (index >= podcastScript.length) {
+                toggleAudioPlayback();
+                return;
+            }
+
+            const currentLine = podcastScript[index];
+            const utterance = new SpeechSynthesisUtterance(currentLine.txt);
+            const voices = window.speechSynthesis.getVoices();
+
+            if (currentLang === 'ar') {
+                utterance.lang = 'ar-SA';
+                utterance.voice = voices.find(v => v.lang.startsWith("ar")) || voices[0];
+            } else {
+                utterance.lang = 'en-US';
+                if (currentLine.spk === "Alice") {
+                    utterance.voice = voices.find(v => v.name.toLowerCase().includes("female") || v.name.toLowerCase().includes("samantha")) || voices[0];
+                } else {
+                    utterance.voice = voices.find(v => v.name.toLowerCase().includes("male") || v.name.toLowerCase().includes("daniel")) || voices[1] || voices[0];
+                }
+            }
+
+            utterance.onstart = () => {
+                document.getElementById('speaker-tag').innerText = `Speaker: ${currentLine.spk}`;
+                document.getElementById('transcription-text').innerHTML = `<span class="text-cyan-400 font-bold">${currentLine.spk}:</span> "${currentLine.txt}"`;
+                audioProgress = Math.round((index / podcastScript.length) * 100);
+                document.getElementById('audio-progress').style.width = `${audioProgress}%`;
+                document.getElementById('audio-time').innerText = `Line ${index + 1} / ${podcastScript.length}`;
+            };
+
+            utterance.onend = () => {
+                scriptIndex = index + 1;
+                playDialogueUtterance(scriptIndex);
+            };
+
+            utterance.onerror = () => {
+                scriptIndex = index + 1;
+                playDialogueUtterance(scriptIndex);
+            };
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function openFullscreenTakeover(type) {
+            const display = document.getElementById('studio-display-area');
+            display.classList.remove('hidden');
+            document.getElementById('studio-empty-state').classList.add('hidden');
+            
+            // Sync/synthesize state from active documents
+            synthesizeGroundedData();
+
+            if (type === "Quiz") {
+                document.getElementById('studio-quiz-fullscreen-wrapper').classList.remove('hidden');
+                renderQuiz();
+            } else {
+                document.getElementById('studio-quiz-fullscreen-wrapper').classList.add('hidden');
+                document.getElementById('studio-standard-wrapper').classList.remove('hidden');
+                if (type === "Presentation") {
+                    renderSlides(display);
+                } else if (type === "Audio Overview") {
+                    renderAudioPlayerWidget(display);
+                } else if (type === "Video Overview") {
+                    renderVideoOverview(display);
+                } else if (type === "Mind Map") {
+                    renderMindMap(display);
+                } else if (type === "Study Notes") {
+                    renderFallbackStudyNotes(display);
+                }
+            }
+        }
+
+        // UPGRADED: Complete PowerPoint Slide Editor Workspace!
+        function renderSlides(container) {
+            const activeSlideData = pptSlides[currentSlide];
+            
+            container.innerHTML = `
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4 font-sans text-xs animate-fade-in flex flex-col">
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+                        <span class="text-xs font-bold text-pink-400 flex items-center gap-1.5 uppercase">
+                            <i data-lucide="presentation"></i> PowerPoint Editor Workspace
+                        </span>
+                        <button onclick="exportPresentation()" class="px-2.5 py-1 bg-white/5 hover:bg-white/10 rounded border border-slate-700 text-gray-300 hover:text-white flex items-center gap-1 font-bold font-sans">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i> Export PPT
+                        </button>
+                    </div>
+
+                    <!-- Slide Layout: Thumbnails list on Left, Active Canvas in Center -->
+                    <div class="grid grid-cols-4 gap-3">
+                        <!-- Left vertical navigator of thumbnails -->
+                        <div class="col-span-1 flex flex-col gap-1.5 max-h-[220px] overflow-y-auto pr-1">
+                            ${pptSlides.map((slide, i) => `
+                                <div onclick="selectSlide(${i})" class="cursor-pointer p-1.5 rounded-lg border text-left truncate transition ${currentSlide === i ? 'border-pink-500 bg-pink-500/10' : 'border-slate-800 bg-slate-950 hover:bg-slate-900'}" style="background-color: ${slide.bg}22">
+                                    <div class="text-[8px] text-pink-400 font-bold font-sans">SLIDE ${i+1}</div>
+                                    <div class="text-[9px] text-white truncate font-bold font-sans">${slide.t}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <!-- Active slide canvas preview in the center -->
+                        <div class="col-span-3 rounded-xl p-4 h-[220px] flex flex-col justify-between relative overflow-hidden shadow-2xl transition border border-white/5" style="background-color: ${activeSlideData.bg}; color: ${activeSlideData.text}">
+                            <div class="absolute top-2 right-2 text-[9px] opacity-40 font-bold font-mono">Slide ${currentSlide + 1} of 10</div>
+                            <div class="space-y-1.5 mt-2">
+                                <h3 id="preview-slide-title" class="font-bold text-xs sm:text-sm tracking-tight leading-relaxed">${activeSlideData.t}</h3>
+                                <p id="preview-slide-desc" class="text-[10px] opacity-80 leading-relaxed font-semibold">${activeSlideData.d}</p>
+                            </div>
+                            <div class="text-[8px] tracking-widest uppercase opacity-40 font-bold">Kinetik-Novella Studio</div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Slider Editing Box below -->
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 space-y-3 font-semibold">
+                        <p class="text-[10px] text-gray-500 uppercase tracking-wide">Edit Active Slide Contents</p>
+                        <div class="space-y-2">
+                            <div>
+                                <label class="block text-[9px] text-gray-400 mb-1">Slide Title</label>
+                                <input type="text" id="edit-slide-title" value="${activeSlideData.t}" oninput="updateSlideField('t', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-white focus:outline-none focus:border-pink-500 font-sans" />
+                            </div>
+                            <div>
+                                <label class="block text-[9px] text-gray-400 mb-1">Slide Content</label>
+                                <textarea id="edit-slide-desc" rows="2" oninput="updateSlideField('d', this.value)" class="w-full bg-slate-900 border border-slate-800 rounded px-2.5 py-1.5 text-white focus:outline-none focus:border-pink-500 resize-none font-sans font-medium">${activeSlideData.d}</textarea>
+                            </div>
+                            
+                            <!-- Custom Slide Background Colorpicker -->
+                            <div>
+                                <label class="block text-[9px] text-gray-400 mb-1">Background Template</label>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="updateSlideField('bg', '#0f172a')" class="w-5 h-5 rounded-full bg-slate-900 border ${activeSlideData.bg === '#0f172a' ? 'border-pink-500' : 'border-slate-800'}"></button>
+                                    <button onclick="updateSlideField('bg', '#3c1460')" class="w-5 h-5 rounded-full bg-[#3c1460] border ${activeSlideData.bg === '#3c1460' ? 'border-pink-500' : 'border-slate-800'}"></button>
+                                    <button onclick="updateSlideField('bg', '#064e3b')" class="w-5 h-5 rounded-full bg-emerald-900 border ${activeSlideData.bg === '#064e3b' ? 'border-pink-500' : 'border-slate-800'}"></button>
+                                    <button onclick="updateSlideField('bg', '#0c4a6e')" class="w-5 h-5 rounded-full bg-sky-900 border ${activeSlideData.bg === '#0c4a6e' ? 'border-pink-500' : 'border-slate-800'}"></button>
+                                    <button onclick="updateSlideField('bg', '#2d0b00')" class="w-5 h-5 rounded-full bg-orange-950 border ${activeSlideData.bg === '#2d0b00' ? 'border-pink-500' : 'border-slate-800'}"></button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        function selectSlide(idx) {
+            currentSlide = idx;
+            renderSlides(document.getElementById('studio-display-area'));
+        }
+
+        function updateSlideField(field, value) {
+            pptSlides[currentSlide][field] = value;
+            if (field === 't') {
+                const previewTitle = document.getElementById('preview-slide-title');
+                if (previewTitle) previewTitle.innerText = value;
+                renderSlides(document.getElementById('studio-display-area'));
+                const inputFocus = document.getElementById('edit-slide-title');
+                if (inputFocus) inputFocus.focus();
+            } else if (field === 'd') {
+                const previewDesc = document.getElementById('preview-slide-desc');
+                if (previewDesc) previewDesc.innerText = value;
+            } else {
+                renderSlides(document.getElementById('studio-display-area'));
+            }
+        }
+
+        function exportPresentation() {
+            showToast("Exporting presentations slides data as serialized payload...");
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(pptSlides, null, 2));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", "Kinetik_Novella_Presentation.json");
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        // OVERHAULED: Video Overview Viewport syncing Dr. Sarah's Speech & Visual Slides
+        function renderVideoOverview(container) {
+            const currentItem = videoTimeline[Math.floor((videoCurrentTime / videoDuration) * videoTimeline.length)] || videoTimeline[0];
+            
+            container.innerHTML = `
+                <div class="bg-black/40 border theme-border rounded-2xl p-4 space-y-4 font-sans text-xs animate-fade-in flex flex-col">
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-800">
+                        <span class="text-xs font-bold text-fuchsia-400 flex items-center gap-1.5 uppercase">
+                            <i data-lucide="video"></i> Virtual Video Presentation Studio
+                        </span>
+                    </div>
+
+                    <!-- Custom Layout Selector Tabs -->
+                    <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                        <span class="text-[9px] text-gray-500 font-bold px-1.5 uppercase">Layout:</span>
+                        <button onclick="setVideoLayout('split')" class="px-2 py-1 rounded text-[9px] ${selectedVideoLayout === 'split' ? 'bg-fuchsia-500/20 text-fuchsia-300 font-bold' : 'text-gray-400 hover:text-white'}">Split Screen</button>
+                        <button onclick="setVideoLayout('pip')" class="px-2 py-1 rounded text-[9px] ${selectedVideoLayout === 'pip' ? 'bg-fuchsia-500/20 text-fuchsia-300 font-bold' : 'text-gray-400 hover:text-white'}">PiP Overlay</button>
+                        <button onclick="setVideoLayout('fullslide')" class="px-2 py-1 rounded text-[9px] ${selectedVideoLayout === 'fullslide' ? 'bg-fuchsia-500/20 text-fuchsia-300 font-bold' : 'text-gray-400 hover:text-white'}">Full Slide</button>
+                        <button onclick="setVideoLayout('fullavatar')" class="px-2 py-1 rounded text-[9px] ${selectedVideoLayout === 'fullavatar' ? 'bg-fuchsia-500/20 text-fuchsia-300 font-bold' : 'text-gray-400 hover:text-white'}">Full Presenter</button>
+                    </div>
+
+                    <!-- Dynamic Split Video Screen Viewport -->
+                    <div class="relative bg-slate-950 rounded-xl aspect-video border border-slate-800 overflow-hidden shadow-2xl">
+                        <!-- Simulated Camera Overlay -->
+                        <div class="absolute top-2 left-2 flex items-center gap-1.5 z-10">
+                            <span class="w-1.5 h-1.5 bg-red-500 rounded-full animate-ping"></span>
+                            <span class="text-[8px] text-gray-400 font-bold uppercase tracking-wide">REC 1080P LIVE</span>
+                        </div>
+
+                        <!-- Combined Layout Grid rendering inside aspect-video -->
+                        <div class="w-full h-full grid ${selectedVideoLayout === 'split' ? 'grid-cols-5' : 'grid-cols-1'}">
+                            
+                            <!-- Presenter Section -->
+                            <div class="flex flex-col items-center justify-center bg-slate-900/40 p-2 relative ${selectedVideoLayout === 'split' ? 'col-span-2 border-r border-slate-800/80' : (selectedVideoLayout === 'pip' ? 'absolute bottom-12 right-2 w-20 h-20 rounded-full bg-slate-900/90 border border-slate-700 shadow-2xl z-20 overflow-hidden' : (selectedVideoLayout === 'fullavatar' ? 'w-full h-full' : 'hidden'))}">
+                                <div class="relative avatar-bob-active">
+                                    <div class="${selectedVideoLayout === 'pip' ? 'w-10 h-10' : 'w-16 h-16'} rounded-full bg-gradient-to-tr from-fuchsia-600 to-indigo-500 flex items-center justify-center text-white border-2 border-fuchsia-400 shadow-lg overflow-hidden">
+                                        <svg class="${selectedVideoLayout === 'pip' ? 'w-8 h-8' : 'w-12 h-12'} text-slate-950 mt-2" fill="currentColor" viewBox="0 0 24 24">
+                                            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5-4-8-4z"/>
+                                        </svg>
+                                    </div>
+                                    <!-- Synced mouth scale circle overlay -->
+                                    <div class="absolute bottom-1 right-1 w-5 h-5 bg-slate-950 border border-slate-800 rounded-full flex items-center justify-center">
+                                        <div id="video-avatar-mouth" class="w-3 h-1 bg-fuchsia-400 rounded-full ${isVideoPlaying ? 'avatar-mouth-active' : ''}"></div>
+                                    </div>
+                                </div>
+                                <p class="text-[8px] text-gray-300 font-bold mt-1.5 ${selectedVideoLayout === 'pip' ? 'hidden' : ''}">Dr. Sarah (Presenter)</p>
+                            </div>
+
+                            <!-- Presentation Slide Section -->
+                            <div class="flex flex-col justify-between p-3.5 bg-gradient-to-tr from-[#12072b] to-[#1e1b4b] relative text-white ${selectedVideoLayout === 'split' ? 'col-span-3' : (selectedVideoLayout === 'fullslide' || selectedVideoLayout === 'pip' ? 'w-full h-full' : 'hidden')}">
+                                <div class="absolute top-2 right-2 text-[8px] text-fuchsia-400 font-bold uppercase tracking-wider">Slide Deck Sync</div>
+                                <div class="space-y-1.5 mt-2">
+                                    <h4 id="video-slide-title" class="font-bold text-[11px] text-cyan-300 tracking-wide">${currentItem.slideTitle}</h4>
+                                    <p id="video-slide-content" class="text-[10px] leading-relaxed text-gray-300">${currentItem.slideContent}</p>
+                                </div>
+                                <span class="text-[8px] opacity-40 font-mono">Lecture Progression Track</span>
+                            </div>
+                        </div>
+
+                        <!-- Timed Subtitle / Caption Monitor (Fixed at Bottom Overlay) -->
+                        <div class="absolute bottom-2 left-2 right-2 bg-black/90 p-2 rounded-lg border border-white/5 text-[9px] text-center text-gray-200 z-10 min-h-[34px] flex items-center justify-center leading-normal">
+                            <p id="video-active-subtitle" class="italic">${currentItem.text}</p>
+                        </div>
+                    </div>
+
+                    <!-- Custom Player Controls & Media Deck -->
+                    <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex flex-col gap-2 font-semibold">
+                        <div class="flex items-center justify-between text-[10px] text-gray-400">
+                            <button onclick="toggleVideoPresenterPlayback()" id="video-play-btn" class="p-1.5 bg-fuchsia-500 hover:bg-fuchsia-400 text-black font-bold rounded-lg transition flex items-center gap-1 text-[9px] font-sans">
+                                <i data-lucide="${isVideoPlaying ? 'pause' : 'play'}" class="w-3.5 h-3.5"></i> <span>${isVideoPlaying ? 'Pause' : 'Play Presentation'}</span>
+                            </button>
+                            
+                            <!-- Playback rate control -->
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[9px] text-gray-500">Rate:</span>
+                                <button onclick="setVideoSpeed(1.0)" class="px-1.5 py-0.5 rounded text-[9px] ${videoPlaybackRate === 1.0 ? 'bg-fuchsia-500/20 text-fuchsia-300 font-bold' : 'text-gray-400 hover:text-white'}">1x</button>
+                                <button onclick="setVideoSpeed(1.5)" class="px-1.5 py-0.5 rounded text-[9px] ${videoPlaybackRate === 1.5 ? 'bg-fuchsia-500/20 text-fuchsia-300 font-bold' : 'text-gray-400 hover:text-white'}">1.5x</button>
+                                <button onclick="setVideoSpeed(2.0)" class="px-1.5 py-0.5 rounded text-[9px] ${videoPlaybackRate === 2.0 ? 'bg-fuchsia-500/20 text-fuchsia-300' : 'text-gray-400 hover:text-white'}">2x</button>
+                            </div>
+                        </div>
+
+                        <!-- Custom Progress seeker slider -->
+                        <div class="flex items-center gap-3">
+                            <input type="range" id="video-seeker" min="0" max="${videoDuration}" value="${videoCurrentTime}" oninput="seekVideo(this.value)" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-fuchsia-500" />
+                            <span id="video-timer-label" class="text-[9px] font-mono text-gray-500 flex-shrink-0">0:${String(videoCurrentTime).padStart(2, '0')} / 0:${videoDuration}</span>
+                        </div>
+                    </div>
+
+                    <!-- Scrolling Teleprompter Monitor Panel -->
+                    <div class="bg-slate-950 rounded-xl border border-slate-800 p-3 flex flex-col gap-1.5 overflow-hidden">
+                        <div class="flex justify-between items-center text-[9px] text-gray-500 uppercase tracking-wide">
+                            <span>📜 Live Teleprompter Monitor</span>
+                            <span class="text-fuchsia-400 font-bold">Auto-Scrolling</span>
+                        </div>
+                        <div class="relative h-20 overflow-hidden border border-slate-900 bg-black/40 rounded p-2">
+                            <div id="teleprompter-track" class="absolute left-0 right-0 space-y-1.5 teleprompter-track" style="transform: translateY(0px)">
+                                ${videoTimeline.map((item, i) => `
+                                    <p id="prompter-line-${i}" class="text-[10px] transition duration-300 ${videoCurrentTime >= item.time ? 'text-fuchsia-400 font-bold' : 'text-gray-500'}">
+                                        • ${item.text}
+                                    </p>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+            if (typeof MathJax !== 'undefined') MathJax.typeset();
+            scrollTeleprompter();
+        }
+
+        // Layout switches
+        function setVideoLayout(layout) {
+            selectedVideoLayout = layout;
+            showToast(`Video layout adjusted to ${layout}`);
+            renderVideoOverview(document.getElementById('studio-display-area'));
+        }
+
+        // Dynamic teleprompter scroll speed sync
+        function scrollTeleprompter() {
+            const track = document.getElementById('teleprompter-track');
+            if (!track) return;
+            const currentItemIdx = videoTimeline.findIndex((item, i) => {
+                const nextItem = videoTimeline[i+1];
+                return videoCurrentTime >= item.time && (!nextItem || videoCurrentTime < nextItem.time);
+            });
+            
+            if (currentItemIdx !== -1) {
+                const offset = currentItemIdx * -18; // approx line height offset
+                track.style.transform = `translateY(${offset}px)`;
+            }
+        }
+
+        function toggleVideoPresenterPlayback() {
+            isVideoPlaying = !isVideoPlaying;
+            const playBtn = document.getElementById('video-play-btn');
+            const mouth = document.getElementById('video-avatar-mouth');
+            
+            if (isVideoPlaying) {
+                if (playBtn) playBtn.innerHTML = '<i data-lucide="pause" class="w-3.5 h-3.5"></i> <span>Pause</span>';
+                if (mouth) mouth.classList.add('avatar-mouth-active');
+                
+                showToast("Video playback started!");
+                videoPlayInterval = setInterval(updateVideoProgress, 1000 / videoPlaybackRate);
+            } else {
+                if (playBtn) playBtn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i> <span>Play Presentation</span>';
+                if (mouth) mouth.classList.remove('avatar-mouth-active');
+                clearInterval(videoPlayInterval);
+            }
+            lucide.createIcons();
+        }
+
+        function updateVideoProgress() {
+            if (videoCurrentTime >= videoDuration) {
+                videoCurrentTime = 0;
+                toggleVideoPresenterPlayback();
+                renderVideoOverview(document.getElementById('studio-display-area'));
+                return;
+            }
+            videoCurrentTime++;
+            
+            // Sync slider and timeline labels instantly
+            const seeker = document.getElementById('video-seeker');
+            const timerLabel = document.getElementById('video-timer-label');
+            if (seeker) seeker.value = videoCurrentTime;
+            if (timerLabel) timerLabel.innerText = `0:${String(videoCurrentTime).padStart(2, '0')} / 0:${videoDuration}`;
+
+            // Sync visual presenter slides dynamically
+            const activeStep = videoTimeline[Math.floor((videoCurrentTime / videoDuration) * videoTimeline.length)] || videoTimeline[0];
+            const slideTitle = document.getElementById('video-slide-title');
+            const slideContent = document.getElementById('video-slide-content');
+            const sub = document.getElementById('video-active-subtitle');
+
+            if (slideTitle) slideTitle.innerText = activeStep.slideTitle;
+            if (slideContent) slideContent.innerText = activeStep.slideContent;
+            if (sub) sub.innerText = activeStep.text;
+            
+            // Scroll teleprompter tracking lines
+            scrollTeleprompter();
+
+            if (typeof MathJax !== 'undefined') MathJax.typeset();
+        }
+
+        function setVideoSpeed(rate) {
+            videoPlaybackRate = rate;
+            showToast(`Playback speed set to ${rate}x`);
+            if (isVideoPlaying) {
+                clearInterval(videoPlayInterval);
+                videoPlayInterval = setInterval(updateVideoProgress, 1000 / videoPlaybackRate);
+            }
+            renderVideoOverview(document.getElementById('studio-display-area'));
+        }
+
+        function seekVideo(val) {
+            videoCurrentTime = parseInt(val);
+            renderVideoOverview(document.getElementById('studio-display-area'));
+        }
+
+        // SVG Interactive Mind Map
+        function renderMindMap(container) {
+            container.innerHTML = `
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4 font-sans text-xs animate-fade-in">
+                    <span class="text-xs font-bold text-indigo-400 block uppercase font-semibold">Interactive Study Mind Map</span>
+                    
+                    <div class="bg-slate-950 rounded-xl h-64 border border-slate-800 relative overflow-hidden flex items-center justify-center">
+                        <!-- High Quality SVG Branching Mindmap -->
+                        <svg class="absolute inset-0 w-full h-full" viewBox="0 0 380 250">
+                            <!-- Connecting Curved Branches -->
+                            <path d="M 190 125 Q 120 70 80 70" stroke="#4f46e5" stroke-width="2.5" fill="none" stroke-dasharray="3" opacity="0.8"/>
+                            <path d="M 190 125 Q 260 70 300 70" stroke="#10b981" stroke-width="2.5" fill="none" stroke-dasharray="3" opacity="0.8"/>
+                            <path d="M 190 125 Q 190 180 190 190" stroke="#f59e0b" stroke-width="2.5" fill="none" stroke-dasharray="3" opacity="0.8"/>
+                            
+                            <!-- Central Node -->
+                            <g class="cursor-pointer" onclick="updateMindMapDetail('photosynthesis')">
+                                <circle cx="190" cy="125" r="26" fill="#1e1b4b" stroke="#6366f1" stroke-width="2"/>
+                                <text x="190" y="128" fill="#ffffff" font-size="8" font-weight="bold" text-anchor="middle">Photosynthesis</text>
+                            </g>
+                            
+                            <!-- Branch Node A -->
+                            <g class="cursor-pointer group" onclick="updateMindMapDetail('light')">
+                                <circle cx="80" cy="70" r="18" fill="#082f49" stroke="#06b6d4" stroke-width="2" class="hover:scale-115 transition duration-200"/>
+                                <text x="80" y="73" fill="#67e8f9" font-size="7" font-weight="bold" text-anchor="middle">Light Stage</text>
+                            </g>
+                            
+                            <!-- Branch Node B -->
+                            <g class="cursor-pointer group" onclick="updateMindMapDetail('dark')">
+                                <circle cx="300" cy="70" r="18" fill="#064e3b" stroke="#10b981" stroke-width="2" class="hover:scale-115 transition duration-200"/>
+                                <text x="300" y="73" fill="#a7f3d0" font-size="7" font-weight="bold" text-anchor="middle">Dark Stage</text>
+                            </g>
+                            
+                            <!-- Branch Node C -->
+                            <g class="cursor-pointer group" onclick="updateMindMapDetail('exchange')">
+                                <circle cx="190" cy="190" r="18" fill="#451a03" stroke="#f59e0b" stroke-width="2" class="hover:scale-115 transition duration-200"/>
+                                <text x="190" y="193" fill="#fde047" font-size="7" font-weight="bold" text-anchor="middle">Gas Exch.</text>
+                            </g>
+                        </svg>
+                        
+                        <div class="absolute bottom-2 right-2 bg-slate-900/80 px-2 py-1 rounded border border-slate-800 text-[9px] text-gray-400">
+                            💡 Click nodes to inspect branches
+                        </div>
+                    </div>
+
+                    <!-- Dynamic mindmap inspect panel -->
+                    <div id="mindmap-inspect-box" class="bg-slate-950 p-3 rounded-xl border border-slate-800 animate-fade-in">
+                        <p class="text-[10px] text-gray-500 uppercase tracking-wide">Selected Branch Details</p>
+                        <h4 id="mindmap-inspect-title" class="font-bold text-white text-xs mt-1">Photosynthesis Core</h4>
+                        <p id="mindmap-inspect-desc" class="text-xs text-gray-300 mt-1 leading-relaxed font-semibold font-sans">Plants transform solar radiation energy into glucose sugars using carbon dioxide and water molecules.</p>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        }
+
+        // Handle mindmap node clicks
+        function updateMindMapDetail(branch) {
+            const title = document.getElementById('mindmap-inspect-title');
+            const desc = document.getElementById('mindmap-inspect-desc');
+            if (!title || !desc) return;
+
+            if (branch === 'photosynthesis') {
+                title.innerText = "Photosynthesis Core";
+                desc.innerText = "The baseline chemical process: $6\\text{CO}_2 + 6\\text{H}_2\\text{O} \\xrightarrow{\\text{light}} \\text{C}_6\\text{H}_{12}\\text{O}_6 + 6\\text{O}_2$. It fuels global ecosystems.";
+            } else if (branch === 'light') {
+                title.innerText = "Light Reactions (Thylakoids)";
+                desc.innerText = "Light reactions split water ($H_2O$) molecules, releasing oxygen as a byproduct. Electrons are transferred to synthesize $ATP$ and $NADPH$ carriers.";
+            } else if (branch === 'dark') {
+                title.innerText = "Dark Reactions (Stroma)";
+                desc.innerText = "The Calvin Cycle fixes carbon dioxide ($CO_2$) molecules in the fluid stroma space using the Rubisco enzyme and ATP/NADPH charged carriers.";
+            } else if (branch === 'exchange') {
+                title.innerText = "Stomatal Gas Exchange";
+                desc.innerText = "Guard cells open leaf stomatal apertures to capture $CO_2$ while regulating transpiration levels under warm environmental light.";
+            }
+            if (typeof MathJax !== 'undefined') MathJax.typeset();
+            showToast(`Inspecting branch: ${title.innerText}`);
+        }
+
+        // High-Fidelity Study Notes with LaTeX and structured study outlines
+        function renderFallbackStudyNotes(container) {
+            const activeSource = sources[0] || { title: "Study Notes", body: "No source files loaded into workspace." };
+            container.innerHTML = `
+                <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-4 font-sans text-xs animate-fade-in">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-amber-400 uppercase flex items-center gap-1.5"><i data-lucide="sticky-note"></i> Proper Grounded Notes</span>
+                        <button onclick="downloadStructuredReport()" class="p-1.5 bg-slate-950 hover:bg-slate-800 rounded-lg text-gray-400 hover:text-white transition font-sans"><i data-lucide="download" class="w-4 h-4"></i></button>
+                    </div>
+                    
+                    <div class="space-y-4 bg-slate-950 p-4 rounded-xl border border-slate-800 text-gray-300 max-h-96 overflow-y-auto leading-relaxed">
+                        <div>
+                            <span class="text-[9px] bg-amber-500/10 text-amber-400 border border-amber-500/20 px-2 py-0.5 rounded font-bold font-sans">MODULE SUMMARY</span>
+                            <h3 class="text-white font-bold text-sm mt-1.5">${activeSource.title}</h3>
+                        </div>
+
+                        <!-- Formal structured notes blocks -->
+                        <div class="space-y-2">
+                            <h4 class="text-white font-bold text-xs flex items-center gap-1.5"><span class="w-1.5 h-1.5 bg-cyan-400 rounded-full"></span> 1. Chemical Formula Outlines</h4>
+                            <p class="text-gray-300">Photosynthesis utilizes sunlight radiation to convert inorganic elements into organic compounds:</p>
+                            <div class="bg-black/30 p-2.5 rounded-lg border border-slate-800 text-center font-mono text-cyan-300 text-[11px]">
+                                $$6\\text{CO}_2 + 6\\text{H}_2\\text{O} \\xrightarrow{\\text{light}} \\text{C}_6\\text{H}_{12}\\text{O}_6 + 6\\text{O}_2$$
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <h4 class="text-white font-bold text-xs flex items-center gap-1.5"><span class="w-1.5 h-1.5 bg-cyan-400 rounded-full"></span> 2. Light-Dependent Reactions</h4>
+                            <ul class="list-disc pl-4 space-y-1 text-gray-400 font-semibold font-sans">
+                                <li><strong>Location:</strong> Occurs along the thylakoid membranes within the chloroplasts.</li>
+                                <li><strong>Process:</strong> Photons activate chlorophyll electrons, creating potential gradients.</li>
+                                <li><strong>Outputs:</strong> Phosphorylation creates $ATP$ and reduce carrier molecules to $NADPH$.</li>
+                            </ul>
+                        </div>
+
+                        <div class="space-y-2">
+                            <h4 class="text-white font-bold text-xs flex items-center gap-1.5"><span class="w-1.5 h-1.5 bg-cyan-400 rounded-full"></span> 3. Carbon Fixation (The Calvin Cycle)</h4>
+                            <p class="text-gray-400">The light-independent pathway requires carbon capture inside the fluid-filled stroma space:</p>
+                            <div class="p-3 bg-slate-900 border border-slate-800 rounded-xl space-y-1.5 text-[11px] leading-relaxed">
+                                <div><span class="text-cyan-400 font-bold font-bold font-bold font-bold font-sans">1. Fixation:</span> Rubisco binds carbon dioxide to Ribulose 1,5-bisphosphate ($RuBP$).</div>
+                                <div><span class="text-cyan-400 font-bold font-sans">2. Reduction:</span> ATP and NADPH energy batteries reduce $3\text{-PGA}$ into glyceraldehyde 3-phosphate ($G3P$).</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+            if (typeof MathJax !== 'undefined') MathJax.typeset();
+        }
+
+        // Proper Quiz implementation
+        function renderQuiz() {
+            const cont = document.getElementById('quiz-fullscreen-content');
+            if (quizData.length === 0) {
+                cont.innerHTML = `<p class="text-xs text-gray-400">Quiz data is loading...</p>`;
+                return;
+            }
+
+            let scorecardHTML = "";
+            if (quizSubmitted) {
+                let correctCount = quizData.filter((item, idx) => userAnswers[idx] === item.correct).length;
+                let percentScore = Math.round((correctCount / quizData.length) * 100);
+                scorecardHTML = `
+                    <div class="bg-gradient-to-tr from-cyan-950 to-slate-900 border border-cyan-500/20 rounded-2xl p-5 text-center space-y-3 shadow-xl mb-6 font-sans animate-fade-in">
+                        <i data-lucide="trophy" class="w-10 h-10 text-amber-400 mx-auto animate-bounce"></i>
+                        <h3 class="font-bold text-sm text-white">Quiz Evaluation Complete!</h3>
+                        <div class="py-2.5">
+                            <span class="text-3xl font-extrabold text-cyan-400">${percentScore}%</span>
+                            <span class="block text-xs font-bold text-gray-300 mt-1">Score: ${correctCount} / ${quizData.length} Correct</span>
+                        </div>
+                        <button onclick="resetQuizState()" class="w-full py-2 bg-cyan-500 hover:opacity-90 text-black font-bold text-xs rounded-xl font-sans">Reattempt Quiz</button>
+                    </div>
+                `;
+            }
+
+            let questionsHTML = quizData.map((item, qIdx) => {
+                const selectedIdx = userAnswers[qIdx];
+                const correctIdx = item.correct;
+                
+                const explanationBlock = quizSubmitted ? `
+                    <div class="mt-3 bg-black/40 border border-slate-800 rounded-xl p-3 space-y-2 text-[11px] leading-relaxed">
+                        <div class="flex items-center gap-1.5 text-cyan-400 font-bold"><i data-lucide="info" class="w-3.5 h-3.5"></i> Explanations</div>
+                        ${item.a.map((opt, oIdx) => `
+                            <div class="p-2 rounded border ${oIdx === correctIdx ? 'border-emerald-500/20 bg-emerald-500/5' : 'border-white/5'} font-sans">
+                                <strong class="${oIdx === correctIdx ? 'text-emerald-400 font-bold' : 'text-gray-400'}">${opt}:</strong>
+                                <span class="block mt-0.5 text-gray-400 font-semibold">${item.explanations[oIdx] || ''}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : '';
+
+                return `
+                    <div class="mb-6 p-4 bg-white/5 rounded-xl border border-slate-700 font-sans text-xs">
+                        <div class="text-white font-bold mb-3">Q${qIdx+1}: ${item.q}</div>
+                        <div class="space-y-2">
+                            ${item.a.map((ans, aIdx) => {
+                                const isSelected = selectedIdx === aIdx;
+                                const isCorrect = aIdx === correctIdx;
+                                let btnStyle = "bg-white/5 border-transparent text-gray-300 font-sans";
+                                if (quizSubmitted) {
+                                    if (isSelected) btnStyle = isCorrect ? "bg-emerald-500/10 border-emerald-500 text-emerald-300 font-bold" : "bg-red-500/10 border-red-500 text-red-300 font-bold";
+                                    else if (isCorrect) btnStyle = "bg-emerald-500/10 border-emerald-500/30 text-emerald-400";
+                                } else if (isSelected) {
+                                    btnStyle = "bg-cyan-500/10 border-cyan-500 text-cyan-300 font-bold";
+                                }
+                                return `
+                                    <button ${quizSubmitted ? 'disabled' : `onclick="selectAns(${qIdx}, ${aIdx})"`} class="w-full text-left p-3 rounded-lg text-xs border transition ${btnStyle}">
+                                        ${String.fromCharCode(65 + aIdx)}. ${ans}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                        ${explanationBlock}
+                    </div>
+                `;
+            }).join('');
+
+            cont.innerHTML = scorecardHTML + questionsHTML + (!quizSubmitted ? `<button onclick="submitQuiz()" class="w-full bg-cyan-500 p-3 rounded-xl font-bold text-black text-xs shadow-lg font-sans">Submit Quiz</button>` : '');
+            lucide.createIcons();
+        }
+
+        function selectAns(qIdx, aIdx) {
+            userAnswers[qIdx] = aIdx;
+            renderQuiz();
+        }
+
+        function submitQuiz() {
+            quizSubmitted = true;
+            renderQuiz();
+            showToast("Quiz evaluated cleanly!");
+        }
+
+        function resetQuizState() {
+            userAnswers = {};
+            quizSubmitted = false;
+            renderQuiz();
+        }
+
+        function closeFullscreenQuiz() {
+            document.getElementById('studio-quiz-fullscreen-wrapper').classList.add('hidden');
+            document.getElementById('studio-standard-wrapper').classList.remove('hidden');
+        }
+
+        function appendChatBubble(role, text) {
+            const container = document.getElementById('chat-messages-container');
+            const bubble = document.createElement('div');
+            bubble.className = `p-3 rounded-xl text-xs max-w-[80%] ${role === 'user' ? 'bg-cyan-500/20 text-white ml-auto font-sans font-semibold' : 'bg-white/5 text-gray-300'}`;
+            bubble.innerText = text;
+            container.appendChild(bubble);
+            container.scrollTop = container.scrollHeight;
+            return bubble.id = `bubble-${Date.now()}`;
+        }
+
+        function openAddSourceModal() { document.getElementById('add-source-modal').classList.remove('hidden'); document.getElementById('add-source-modal').classList.add('flex'); }
+        function closeAddSourceModal() { document.getElementById('add-source-modal').classList.add('hidden'); }
+        function addNewSource() {
+            const body = document.getElementById('source-text-body').value.trim();
+            if (!body) return;
+            sources.push({ title: "My Document", body });
+            renderSources();
+            closeAddSourceModal();
+        }
+
+        function renderSources() {
+            document.getElementById('sources-badge').innerText = sources.length;
+            const container = document.getElementById('sources-container');
+            container.innerHTML = sources.map((s, idx) => `
+                <div class="p-2.5 bg-slate-900 border border-slate-800 rounded-xl text-[10px] text-white flex items-center justify-between font-semibold font-sans">
+                    <span class="truncate pr-2">${s.title}</span>
+                    <button onclick="deleteSource(${idx})" class="text-gray-500 hover:text-red-400"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+            document.getElementById('chat-sources-text').innerText = `${sources.length} ${currentLang === 'ar' ? 'مصادر محملة' : 'sources loaded'}`;
+        }
+
+        function deleteSource(index) {
+            sources.splice(index, 1);
+            renderSources();
+        }
+
+        function useQuickPrompt(promptText) {
+            document.getElementById('chat-input').value = promptText;
+            submitChatMessage();
+        }
+
+        function createNewNotebook() {
+            sources = [];
+            chatHistory = [];
+            activeArtifacts = [];
+            document.getElementById('notebook-title').value = "Untitled"; // Always start as Untitled by default
+            renderSources();
+            document.getElementById('artifact-cards-list').innerHTML = "";
+            document.getElementById('studio-empty-state').classList.remove('hidden');
+            document.getElementById('studio-display-area').classList.add('hidden');
+            showToast("Clean notebook created!");
+        }
+
+        function shareNotebook() {
+            showToast("Notebook link shared to clipboard!");
+        }
+
+        function addMockSource(name) {
+            if (mockPresets[name]) {
+                sources.push({
+                    title: mockPresets[name].title,
+                    body: mockPresets[name].body
+                });
+                renderSources();
+                showToast(`Loaded source template: ${mockPresets[name].title}`);
+            }
+        }
+
+        function openAddNoteModal() {
+            document.getElementById('add-note-modal').classList.remove('hidden');
+            document.getElementById('add-note-modal').classList.add('flex');
+        }
+
+        function closeAddNoteModal() {
+            document.getElementById('add-note-modal').classList.add('hidden');
+        }
+
+        function saveNoteToSources() {
+            const title = document.getElementById('note-title').value.trim() || "Personal Note";
+            const body = document.getElementById('note-body').value.trim();
+            if (!body) return;
+            sources.push({ title: title, body: body });
+            renderSources();
+            closeAddNoteModal();
+            document.getElementById('note-title').value = "";
+            document.getElementById('note-body').value = "";
+            showToast("Note added to sources!");
+        }
+
+        function switchSourceTab(tab) {
+            activeTab = tab;
+            ['text', 'link', 'file'].forEach(t => {
+                const tabContent = document.getElementById(`source-tab-${t}`);
+                const tabBtn = document.getElementById(`tab-btn-${t}`);
+                if (tabContent) tabContent.classList.add('hidden');
+                if (tabBtn) tabBtn.className = "text-xs font-bold text-gray-400 pb-2 px-3 transition-all";
+            });
+            const activeContent = document.getElementById(`source-tab-${tab}`);
+            const activeBtn = document.getElementById(`tab-btn-${tab}`);
+            if (activeContent) activeContent.classList.remove('hidden');
+            if (activeBtn) activeBtn.className = "text-xs font-bold theme-text-accent border-b-2 border-cyan-500 pb-2 px-3 transition-all";
+        }
+
+        function triggerMockUploadPreset() {
+            const presetVal = document.getElementById('mock-file-preset').value;
+            if (presetVal === 'quantum') {
+                sources.push({ title: "Quantum Computing Basics.pdf", body: mockPresets['Quantum Computing'].body });
+            } else if (presetVal === 'neuroscience') {
+                sources.push({ title: "Synaptic Plasticity Outlines.txt", body: "LTP enhances postsynaptic receptors during memory formation." });
+            } else {
+                sources.push({ title: "Climate Resiliency Policy.docx", body: "Infrastructural indicator pathways decrease recovery timelines." });
+            }
+            renderSources();
+            closeAddSourceModal();
+            showToast("Document loaded from simulated preset!");
+        }
+
+        // triggerStudioTool fully declared at safe execution level to prevent ReferenceError
+        function triggerStudioTool(toolName, customPrompt = "") {
+            buildWorkspaceArtifact(toolName, customPrompt);
+            openFullscreenTakeover(toolName);
+        }
+
+        // downloadStructuredReport exporter implementation
+        function downloadStructuredReport() {
+            showToast(currentLang === 'ar' ? "جاري تحميل ملف المراجعة..." : "Downloading study notes...");
+            const activeDoc = sources[sources.length - 1] || { title: "Untitled Note", body: "" };
+            
+            let content = "";
+            if (currentLang === 'ar') {
+                content = `ملخص الدراسة: ${activeDoc.title}\n\nالمحتوى المصدري:\n${activeDoc.body}\n\nصُنع بواسطة كينيتيك-نوفيلا`;
+            } else {
+                content = `Study Guide Notes: ${activeDoc.title}\n\nSource Content:\n${activeDoc.body}\n\nGenerated by Kinetik-Novella`;
+            }
+            
+            const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `${activeDoc.title.replace(/\s+/g, '_')}_StudyGuide.txt`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Safe dynamic call wrappers using standard model criteria
+        async function callGemini(contents, systemInstruction, generationConfig = {}) {
+            if (!apiKey) {
+                throw new Error("No live API keys configured.");
+            }
+            const model = "gemini-2.5-flash-preview-09-2025";
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+            const payload = { contents };
+            if (systemInstruction) {
+                payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+            }
+            if (Object.keys(generationConfig).length > 0) {
+                payload.generationConfig = generationConfig;
+            }
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (response.ok) {
+                return await response.json();
+            }
+            throw new Error("API Connection Failed");
+        }
+
+        // window.onload triggers cleanly once functions are declared in global memory scope
+        window.onload = function() {
+            lucide.createIcons();
+            synthesizeGroundedData();
+            renderSources();
+            showToast("Welcome to Kinetik-Novella Studio!");
+        };
+    </script>
+</body>
+</html>
